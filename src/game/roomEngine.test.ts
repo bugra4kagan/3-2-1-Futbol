@@ -14,6 +14,7 @@ import {
   applyRoomDisconnectGrace,
   applyRoomExpire,
   applyRoomJoin,
+  applyRoomReadyAck,
   applyRoomRematch,
   applyRoomRematchResponse,
   applyRoomResumeFromDisconnect,
@@ -21,6 +22,7 @@ import {
   DISCONNECT_GRACE_TIMEOUT_MS,
   REMATCH_OFFER_TIMEOUT_MS,
   REMATCH_REQUEST_COOLDOWN_MS,
+  ROOM_READY_MAX_WAIT_MS,
   createRoomRecord,
   getRoomPhase,
   getRoomPhaseKey,
@@ -53,7 +55,11 @@ function privateRoom(minigameType: MinigameType = 'two_clubs'): RoomRecord {
 function playingRoom(minigameType: MinigameType = 'two_clubs'): RoomRecord {
   const joined = applyRoomJoin(privateRoom(minigameType), guest, 'uidGuest', NOW + 1000);
   assert.ok(joined.ok);
-  const started = applyRoomBeginRound(joined.room, getRoomPhase(joined.room), NOW + 4000);
+  const ack1 = applyRoomReadyAck(joined.room, host.id, getRoomPhase(joined.room), NOW + 1050);
+  assert.ok(ack1);
+  const ack2 = applyRoomReadyAck(ack1, guest.id, getRoomPhase(ack1), NOW + 1050);
+  assert.ok(ack2);
+  const started = applyRoomBeginRound(ack2, getRoomPhase(ack2), NOW + 4050);
   assert.ok(started);
   return started;
 }
@@ -121,12 +127,16 @@ test('join is rejected for own room, full room, started or expired room', () => 
 test('begin round is phase guarded so both clients can request it safely', () => {
   const joined = applyRoomJoin(privateRoom(), guest, 'uidGuest', NOW);
   assert.ok(joined.ok);
-  const phase = getRoomPhase(joined.room);
-  const started = applyRoomBeginRound(joined.room, phase, NOW + 3000);
+  const ack1 = applyRoomReadyAck(joined.room, host.id, getRoomPhase(joined.room), NOW + 100);
+  assert.ok(ack1);
+  const ack2 = applyRoomReadyAck(ack1, guest.id, getRoomPhase(ack1), NOW + 150);
+  assert.ok(ack2);
+  const phase = getRoomPhase(ack2);
+  const started = applyRoomBeginRound(ack2, phase, NOW + 3200);
   assert.ok(started);
   assert.equal(started.state, 'playing');
-  assert.equal(applyRoomBeginRound(started, phase, NOW + 3100), null, 'second request is a no-op');
-  assert.notEqual(getRoomPhaseKey(joined.room), getRoomPhaseKey(started));
+  assert.equal(applyRoomBeginRound(started, phase, NOW + 3300), null, 'second request is a no-op');
+  assert.notEqual(getRoomPhaseKey(ack2), getRoomPhaseKey(started));
 });
 
 test('correct answer wins the round and records score + elapsed time', () => {
@@ -361,8 +371,24 @@ test('private rooms never inject bots, preserve shared rounds across all 4 modes
     assert.equal(joined.players[room.hostId].ready, true);
     assert.equal(joined.players.u_guest02.ready, true);
     assert.equal(joined.state, 'countdown');
-    assert.equal(joined.countdownStartedAt, NOW + 1000);
-    assert.equal(joined.countdownEndsAt, NOW + 4000);
+    assert.equal(joined.countdownStartedAt, null);
+    assert.equal(joined.countdownEndsAt, NOW + 1000 + ROOM_READY_MAX_WAIT_MS + 3000);
+
+    // Both v3 players ack ready -> synchronized 3s countdown begins immediately
+    const r1 = applyRoomReadyAck(joined, room.hostId, getRoomPhase(joined), NOW + 1100);
+    assert.ok(r1);
+    assert.equal(r1.countdownStartedAt, null);
+    const r2 = applyRoomReadyAck(r1, guest.id, getRoomPhase(r1), NOW + 1150);
+    assert.ok(r2);
+    assert.equal(r2.countdownStartedAt, NOW + 1150);
+    assert.equal(r2.countdownEndsAt, NOW + 4150);
+
+    // Legacy v2 guest stays 100% compatible (starts immediately without ready handshake)
+    const legacyJoin = applyRoomJoin(room, guest, 'uidGuest', NOW + 1000, undefined, 2);
+    assert.ok(legacyJoin.ok);
+    assert.equal(legacyJoin.room.countdownStartedAt, NOW + 1000);
+    assert.equal(legacyJoin.room.countdownEndsAt, NOW + 4000);
+    assert.equal(legacyJoin.room.roundDurationSec, mode === 'silhouette' ? 120 : 15);
 
     // Same round resolution for both clients
     const payload = getRoomRoundPayload(joined);
@@ -496,7 +522,7 @@ test('applyRoomBeginRound rejects premature start before 3-2-1 countdown complet
   const premature = applyRoomBeginRound(joined.room, getRoomPhase(joined.room), NOW + 2000);
   assert.equal(premature, null);
 
-  const started = applyRoomBeginRound(joined.room, getRoomPhase(joined.room), NOW + 4000);
+  const started = applyRoomBeginRound(joined.room, getRoomPhase(joined.room), NOW + 7000);
   assert.ok(started);
   assert.equal(started.state, 'playing');
 

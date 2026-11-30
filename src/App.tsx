@@ -289,6 +289,7 @@ import {
   createRoom,
   deleteRoom,
   describeRoomError,
+  ackRoomRoundReady,
   expireRoomRound,
   fetchActiveRoomForResume,
   forfeitRoomAfterDisconnectGrace,
@@ -312,6 +313,7 @@ import {
   getRoomPhaseKey,
   getRoomPlayerKey,
   getRoomRoundPayload,
+  isDualV2Protocol,
   normalizeRoomCode,
   parseRoomXoxState,
 } from './game/roomEngine';
@@ -2567,7 +2569,7 @@ trackGameEvent('match_complete', {
       nextRoundTimeoutRef.current = null;
     }
     teardownOnlineRoom({
-      deleteRoomDoc: !wasPlaying,
+      deleteRoomDoc: screenRef.current === 'room_waiting',
       abandonActiveMatch: wasPlaying,
     });
     setIsRoundPlaying(false);
@@ -3516,8 +3518,19 @@ trackGameEvent('match_start', { mode: 'bot', minigame: selectedMinigame, difficu
           if (screenRef.current === 'game_over') {
             setRematchState('opponent_left');
             teardownOnlineRoom({ deleteRoomDoc: false });
-          } else if (screenRef.current === 'room_waiting' || screenRef.current === 'playing') {
+          } else if (screenRef.current === 'room_waiting') {
             leaveRoomToLobby('Oda kapatıldı veya maç sona erdi.', false);
+          } else if (screenRef.current === 'playing') {
+            // Double-check against server before exiting an active match on a transient empty snapshot
+            setTimeout(() => {
+              if (activeRoomCodeRef.current !== code || screenRef.current !== 'playing') return;
+              void fetchActiveRoomForResume(code, myId).then((res) => {
+                if (activeRoomCodeRef.current !== code || screenRef.current !== 'playing') return;
+                if (res.status === 'not_found' || res.status === 'not_member') {
+                  leaveRoomToLobby('Oda kapatıldı veya maç sona erdi.', false);
+                }
+              }).catch(() => {});
+            }, 400);
           }
           return;
         }
@@ -3589,7 +3602,7 @@ trackGameEvent('match_start', { mode: 'bot', minigame: selectedMinigame, difficu
       const phase = getRoomPhase(room);
       const activeGrace = room.disconnectGrace ?? null;
       const isPausedByGrace = Boolean(activeGrace && room.state !== 'game_over');
-      const phaseKey = `${getRoomPhaseKey(room)}|${isPausedByGrace ? 'paused' : 'live'}`;
+      const phaseKey = `${getRoomPhaseKey(room)}|${isPausedByGrace ? 'paused' : 'live'}|${room.countdownStartedAt ? 'go' : 'ready'}`;
       const phaseChanged = roomPhaseKeyRef.current !== phaseKey;
 
       if (activeGrace && room.state !== 'game_over') {
@@ -3718,6 +3731,18 @@ trackGameEvent('match_start', { mode: 'bot', minigame: selectedMinigame, difficu
               : 15
           );
           setRematchState('idle');
+
+          const waitingForBothReady = isDualV2Protocol(room) && !room.countdownStartedAt;
+          if (waitingForBothReady) {
+            void ackRoomRoundReady(code, myId, phase).catch(() => {});
+            setCountdown(3);
+            const fallbackDelayMs =
+              typeof room.countdownEndsAt === 'number'
+                ? Math.max(0, room.countdownEndsAt - getAuthoritativeServerNowMs())
+                : 6000;
+            scheduleRoomAction(fallbackDelayMs, () => beginRoomRound(code, phase));
+            return;
+          }
 
           // Synchronized 3-2-1 countdown anchored to shared countdownEndsAt via server clock.
           // Scales across initialSpan when transit latency trims <1.2s so neither player skips "3"
@@ -4166,7 +4191,7 @@ trackGameEvent('match_start', { mode: 'bot', minigame: selectedMinigame, difficu
       nextRoundTimeoutRef.current = null;
     }
     teardownOnlineRoom({
-      deleteRoomDoc: !wasPlaying,
+      deleteRoomDoc: screenRef.current === 'room_waiting',
       abandonActiveMatch: wasPlaying,
     });
     isTournamentMatchRef.current = false;
