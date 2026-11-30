@@ -24,6 +24,7 @@ function readEnvFlag(key: string): string | undefined {
 
 export const CLOSED_TEST_ADS_DEFAULT_ENABLED = false;
 export const CLOSED_TEST_REAL_MONEY_IAP_DEFAULT_ENABLED = false;
+export const CLOSED_TEST_ANALYTICS_DEFAULT_ENABLED = false;
 
 export function isAdsEnabled(override?: boolean): boolean {
   if (typeof override === 'boolean') return override;
@@ -33,4 +34,9 @@ export function isAdsEnabled(override?: boolean): boolean {
 export function isRealMoneyIapEnabled(override?: boolean): boolean {
   if (typeof override === 'boolean') return override;
   return readEnvFlag('VITE_ENABLE_REAL_MONEY_IAP') === 'true';
+}
+
+export function isAnalyticsEnabled(override?: boolean): boolean {
+  if (typeof override === 'boolean') return override;
+  return readEnvFlag('VITE_ENABLE_ANALYTICS') === 'true';
 }

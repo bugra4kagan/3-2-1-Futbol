@@ -271,3 +271,25 @@ test('AdMob UMP consent helpers are exported and safely disabled in closed test'
   assert.equal(state.checked, true);
   assert.equal(state.canRequestAds, false);
 });
+
+test('Firebase Analytics is disabled by default in closed test and privacy/license docs match v1.1.4', async () => {
+  const {
+    CLOSED_TEST_ANALYTICS_DEFAULT_ENABLED,
+    isAnalyticsEnabled,
+  } = await import('./monetizationFlags');
+  assert.equal(CLOSED_TEST_ANALYTICS_DEFAULT_ENABLED, false);
+  assert.equal(isAnalyticsEnabled(), false);
+
+  const firebaseSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/firebase.ts'), 'utf8');
+  assert.match(firebaseSrc, /if\s*\(\s*isAnalyticsEnabled\(\)\s*\)/);
+
+  const privacy = fs.readFileSync(path.resolve(process.cwd(), 'public/privacy.html'), 'utf8');
+  const gizlilik = fs.readFileSync(path.resolve(process.cwd(), 'public/gizlilik.html'), 'utf8');
+  const lisanslar = fs.readFileSync(path.resolve(process.cwd(), 'public/lisanslar.html'), 'utf8');
+  assert.doesNotMatch(privacy, /daily streak/i);
+  assert.doesNotMatch(gizlilik, /günlük giriş serisi/i);
+  assert.match(privacy, /v1\.1\.4/);
+  assert.match(gizlilik, /v1\.1\.4/);
+  assert.match(lisanslar, /24\.959/);
+  assert.match(lisanslar, /345/);
+});

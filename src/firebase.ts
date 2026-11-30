@@ -64,6 +64,7 @@ import {
 } from './game/accountEngine';
 import { sanitizeRtdbKey } from './game/realtimeSyncHelpers';
 import { calibrateServerTimeOffset } from './game/serverTime';
+import { isAnalyticsEnabled } from './game/monetizationFlags';
 import {
   FriendActivityEvent,
   FriendEntry,
@@ -221,16 +222,18 @@ export async function verifyAppCheckTokenGeneration(
 
 let analyticsInstance: Analytics | null = null;
 
-void isSupported()
-  .then((supported) => {
-    if (supported) {
-      analyticsInstance = getAnalytics(app);
-    }
-  })
-  .catch(() => {});
+if (isAnalyticsEnabled()) {
+  void isSupported()
+    .then((supported) => {
+      if (supported && isAnalyticsEnabled()) {
+        analyticsInstance = getAnalytics(app);
+      }
+    })
+    .catch(() => {});
+}
 
 export function trackScreenView(screenName: string): void {
-  if (!analyticsInstance) return;
+  if (!isAnalyticsEnabled() || !analyticsInstance) return;
   try {
     logEvent(analyticsInstance, 'screen_view', {
       firebase_screen: screenName,
@@ -245,7 +248,7 @@ export function trackGameEvent(
   eventName: string,
   params?: Record<string, string | number | boolean>
 ): void {
-  if (!analyticsInstance) return;
+  if (!isAnalyticsEnabled() || !analyticsInstance) return;
   try {
     logEvent(analyticsInstance, eventName, params);
   } catch {
