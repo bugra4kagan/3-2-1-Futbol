@@ -98,7 +98,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = React.memo(({
   return (
     <div
       data-testid="lobby-screen"
-      className="relative w-full flex-1 flex flex-col items-center px-4 pb-[calc(5.25rem+env(safe-area-inset-bottom))] pitch-turf-backdrop text-[#F5F3EB] overflow-x-clip"
+      className="relative w-full flex-1 flex flex-col items-center px-4 pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))] pitch-turf-backdrop text-[#F5F3EB] overflow-x-clip"
     >
       {/* Lightweight Vector Pitch Markings (Halfway line & center circle, zero blur) */}
       <svg

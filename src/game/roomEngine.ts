@@ -479,10 +479,30 @@ export function applyRoomReadyAck(
   };
 }
 
+/**
+ * Computes a synchronized 3-2-1 countdown step (3, 2, 1, 0) from shared
+ * server timestamps so neither device skips "1" under transit latency or clock skew.
+ */
+export function computeSynchronizedCountdownStep(params: {
+  countdownEndsAt?: number | null;
+  serverNowMs: number;
+  visualSpanMs: number;
+  localElapsedMs?: number;
+  useSharedClock: boolean;
+}): number {
+  const remMs = params.useSharedClock
+    ? (params.countdownEndsAt as number) - params.serverNowMs
+    : ROOM_COUNTDOWN_SECONDS * 1000 - (params.localElapsedMs ?? 0);
+  if (remMs <= 0) return 0;
+  const span = Math.max(1200, Math.min(ROOM_COUNTDOWN_SECONDS * 1000, params.visualSpanMs));
+  const ratio = remMs / span;
+  return Math.min(3, Math.max(1, Math.ceil(ratio * 3)));
+}
+
 /** countdown -> playing. Rejects premature triggers before countdownEndsAt so fast clocks never cut 3-2-1 short. */
 export function applyRoomBeginRound(room: RoomRecord, phase: RoomPhase, now: number): RoomRecord | null {
   if (room.state !== 'countdown' || !isSamePhase(room, phase, false)) return null;
-  if (typeof room.countdownEndsAt === 'number' && now + 250 < room.countdownEndsAt) {
+  if (typeof room.countdownEndsAt === 'number' && now < room.countdownEndsAt) {
     return null;
   }
   const alignedStart =

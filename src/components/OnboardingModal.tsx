@@ -5,8 +5,8 @@ import {
   Search,
   Sparkles,
   Gamepad2,
-  Zap,
-  UserCheck,
+  Timer,
+  Users,
   Check,
   Trophy,
 } from 'lucide-react';
@@ -157,11 +157,11 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
           </div>
         )}
 
-        {/* Step 2: Energy & Coins */}
+        {/* Step 2: League Points & 20s Round Rule */}
         {step === 1 && (
           <div data-testid="onboarding-step-1" className="text-center space-y-3.5 py-1">
             <div className="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 text-slate-950 flex items-center justify-center shadow-lg">
-              <Zap className="w-8 h-8 stroke-[2.4]" />
+              <Timer className="w-8 h-8 stroke-[2.4]" />
             </div>
             <div>
               <span className="text-[11px] font-black uppercase tracking-widest text-amber-400">
@@ -175,31 +175,31 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
               </p>
             </div>
             <div className="grid grid-cols-2 gap-2 text-left text-xs">
-              <div className="p-3 rounded-2xl bg-slate-950 border border-cyan-500/35">
-                <span className="inline-flex items-center gap-1 font-black text-cyan-300">
-                  <Zap className="w-3.5 h-3.5" /> ⚡ 5/5 {t('energyLabel')}
+              <div className="p-3 rounded-2xl bg-slate-950 border border-emerald-500/35">
+                <span className="inline-flex items-center gap-1 font-black text-emerald-300">
+                  🏆 Lig Puanı (LP)
                 </span>
                 <span className="block text-slate-400 text-[11px] mt-1">
-                  Galibiyette +1 Enerji anında geri döner!
+                  Galibiyet +100 LP · Mağlubiyet -50 LP · Beraberlik 0 LP
                 </span>
               </div>
               <div className="p-3 rounded-2xl bg-slate-950 border border-amber-500/35">
                 <span className="inline-flex items-center gap-1 font-black text-amber-300">
-                  <CoinIcon size="xs" /> {t('coinLabel')}
+                  <CoinIcon size="xs" /> 20 Sn &amp; Coin
                 </span>
                 <span className="block text-slate-400 text-[11px] mt-1">
-                  Maç, Seri ve Şans Çarkı ile Coin biriktir!
+                  20 saniyede bil, Coin biriktir ve kozmetik mağazadan aç!
                 </span>
               </div>
             </div>
           </div>
         )}
 
-        {/* Step 3: Anime Avatar & Star Player PPs */}
+        {/* Step 3: Friends & Profile */}
         {step === 2 && (
           <div data-testid="onboarding-step-2" className="text-center space-y-3.5 py-1">
             <div className="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-br from-cyan-400 to-indigo-500 text-slate-950 flex items-center justify-center shadow-lg">
-              <UserCheck className="w-8 h-8 stroke-[2.4]" />
+              <Users className="w-8 h-8 stroke-[2.4]" />
             </div>
             <div>
               <span className="text-[11px] font-black uppercase tracking-widest text-cyan-400">
@@ -213,8 +213,8 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
               </p>
             </div>
             <div className="p-3 rounded-2xl bg-slate-950 border border-slate-800 text-xs text-slate-200 text-left space-y-1.5">
-              <p className="font-bold">🎨 {t('animeTabBuild')} — Saç, göz, forma, vizör, kaptanlık bandı & aura!</p>
-              <p className="font-bold">⭐ {t('animeTabStars')} — Osimhen, Salah, Bellingham, Haaland, Mbappé, Messi & Ronaldo!</p>
+              <p className="font-bold">👥 Arkadaşlar — Arkadaş ekle, özel oda koduyla 1v1 kapış!</p>
+              <p className="font-bold">🏅 Profil &amp; İstatistik — Profil ikonu, ünvan, rozetler ve lig sıralamanı yönet!</p>
             </div>
           </div>
         )}
