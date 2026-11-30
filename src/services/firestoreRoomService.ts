@@ -57,6 +57,7 @@ import {
   applyRoomDisconnectGrace,
   applyRoomExpire,
   applyRoomJoin,
+  applyRoomReadyAck,
   applyRoomRematch,
   applyRoomRematchResponse,
   applyRoomResumeFromDisconnect,
@@ -332,23 +333,39 @@ export async function joinRoom(
     error: 'Oda bulunamadı. Lütfen 6 haneli oda kodunu kontrol et!',
   };
 
-  return mutateRoom<RoomJoinResult>(
-    code,
-    (room) => {
-      const res = applyRoomJoin(
-        room,
-        guestProfile,
-        user.uid,
-        getAuthoritativeServerNowMs(),
-        activeRosterVersion
-      );
-      if (!res.ok) return { next: null, result: res };
-      // Re-join of an existing member writes nothing
-      const changed = res.room !== room;
-      return { next: changed ? res.room : null, result: res };
-    },
-    notFound
-  );
+  const attemptJoin = () =>
+    mutateRoom<RoomJoinResult>(
+      code,
+      (room) => {
+        const res = applyRoomJoin(
+          room,
+          guestProfile,
+          user.uid,
+          getAuthoritativeServerNowMs(),
+          activeRosterVersion
+        );
+        if (!res.ok) return { next: null, result: res };
+        // Re-join of an existing member writes nothing
+        const changed = res.room !== room;
+        return { next: changed ? res.room : null, result: res };
+      },
+      notFound
+    );
+
+  try {
+    const first = await attemptJoin();
+    if (!first.ok && first.error === notFound.error) {
+      await new Promise((r) => setTimeout(r, 500));
+      return await attemptJoin();
+    }
+    return first;
+  } catch (err) {
+    if (err instanceof FirebaseError && (err.code === 'unavailable' || err.code === 'deadline-exceeded')) {
+      await new Promise((r) => setTimeout(r, 600));
+      return await attemptJoin();
+    }
+    throw err;
+  }
 }
 
 /**
@@ -361,26 +378,57 @@ export function subscribeRoom(
   onError?: (err: unknown) => void
 ): () => void {
   const cleanCode = normalizeRoomCode(code);
-  return onSnapshot(
-    roomRef(cleanCode),
-    (snap) => {
-      if (!snap.exists()) {
-        // A cache-only "missing" snapshot can precede the server copy of a just-created room
-        if (snap.metadata.fromCache) return;
-        onChange(null);
-        return;
+  let stopped = false;
+  let activeUnsub: (() => void) | null = null;
+  let retryTimer: ReturnType<typeof setTimeout> | null = null;
+  let retryAttempt = 0;
+
+  const attach = () => {
+    if (stopped) return;
+    activeUnsub = onSnapshot(
+      roomRef(cleanCode),
+      (snap) => {
+        retryAttempt = 0;
+        if (!snap.exists()) {
+          // A cache-only "missing" snapshot can precede the server copy of a just-created room
+          if (snap.metadata.fromCache) return;
+          onChange(null);
+          return;
+        }
+        onChange(normalizeRoomRecord(snap.data()));
+      },
+      (err) => {
+        console.warn('[rooms] room listener error', err);
+        if (onError) {
+          onError(err);
+          if (!stopped) {
+            const delayMs = Math.min(5000, 1500 * Math.pow(2, retryAttempt));
+            retryAttempt += 1;
+            retryTimer = setTimeout(() => {
+              retryTimer = null;
+              attach();
+            }, delayMs);
+          }
+        } else {
+          onChange(null);
+        }
       }
-      onChange(normalizeRoomRecord(snap.data()));
-    },
-    (err) => {
-      console.warn('[rooms] room listener error', err);
-      if (onError) {
-        onError(err);
-      } else {
-        onChange(null);
-      }
+    );
+  };
+
+  attach();
+
+  return () => {
+    stopped = true;
+    if (retryTimer) {
+      clearTimeout(retryTimer);
+      retryTimer = null;
     }
-  );
+    if (activeUnsub) {
+      activeUnsub();
+      activeUnsub = null;
+    }
+  };
 }
 
 export type ActiveRoomResumeCheck =
@@ -435,6 +483,21 @@ export async function fetchActiveRoomForResume(
     }
     return { status: 'network_error', error: describeRoomError(err) };
   }
+}
+
+export function ackRoomRoundReady(
+  code: string,
+  rawPlayerId: string,
+  phase: RoomPhase
+): Promise<void> {
+  return mutateRoom(
+    code,
+    (room) => ({
+      next: applyRoomReadyAck(room, rawPlayerId, phase, getAuthoritativeServerNowMs()),
+      result: undefined,
+    }),
+    undefined
+  );
 }
 
 export function beginRoomRound(code: string, phase: RoomPhase): Promise<void> {

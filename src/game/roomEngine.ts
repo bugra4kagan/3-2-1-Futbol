@@ -47,6 +47,8 @@ export const ROOM_ROUND_POOL_SIZE = 12;
 export const ROOM_MAX_ROUNDS = 10;
 export const ROOM_WIN_SCORE = 3;
 export const ROOM_COUNTDOWN_SECONDS = 3;
+export const ROOM_PROTOCOL_VERSION = 3;
+export const ROOM_READY_MAX_WAIT_MS = 3000;
 /** Private rooms older than this can no longer be joined. */
 export const ROOM_JOIN_MAX_AGE_MS = 3 * 60 * 60 * 1000;
 /** Two consecutive XOX turn timeouts end the round as a timeout. */
@@ -120,6 +122,7 @@ export interface RoomRecord {
   matchSeq: number;
   countdownStartedAt?: number | null;
   countdownEndsAt?: number | null;
+  guestProtocolVersion?: number | null;
   roundDurationSec?: number;
   roundReadyBy?: Record<string, number>;
   roundStartedAt: number | null;
@@ -328,7 +331,7 @@ export function createRoomRecord(params: {
     code: params.code,
     source: params.source,
     minigameType: params.minigameType,
-    protocolVersion: 2,
+    protocolVersion: ROOM_PROTOCOL_VERSION,
     rosterVersion: cleanRosterVersion,
     guestRosterVersion: guestId ? cleanRosterVersion : null,
     questionSeed,
@@ -353,6 +356,7 @@ export function createRoomRecord(params: {
     matchSeq: 1,
     countdownStartedAt: guestId ? params.now : null,
     countdownEndsAt: guestId ? params.now + ROOM_COUNTDOWN_SECONDS * 1000 : null,
+    guestProtocolVersion: guestId ? 2 : null,
     roundDurationSec: getRoundDurationSeconds(params.minigameType),
     roundStartedAt: null,
     roundWinnerId: null,
@@ -371,12 +375,17 @@ export function createRoomRecord(params: {
   };
 }
 
+export function isDualV2Protocol(room: RoomRecord): boolean {
+  return (room.protocolVersion ?? 2) >= ROOM_PROTOCOL_VERSION && (room.guestProtocolVersion ?? 2) >= ROOM_PROTOCOL_VERSION;
+}
+
 export function applyRoomJoin(
   room: RoomRecord,
   guest: PlayerProfile,
   guestUid: string,
   now: number,
-  guestRosterVersion: string | null | undefined = ROSTER_DATA_VERSION
+  guestRosterVersion: string | null | undefined = ROSTER_DATA_VERSION,
+  guestProtocolVersion: number = ROOM_PROTOCOL_VERSION
 ): RoomJoinResult {
   const guestKey = getRoomPlayerKey(guest.id);
   const players = room.players || {};
@@ -403,6 +412,7 @@ export function applyRoomJoin(
   }
 
   const cleanGuestVersion = normalizeRosterVersion(guestRosterVersion)!;
+  const dualV2 = (room.protocolVersion ?? 2) >= ROOM_PROTOCOL_VERSION && guestProtocolVersion >= ROOM_PROTOCOL_VERSION;
 
   return {
     ok: true,
@@ -411,14 +421,61 @@ export function applyRoomJoin(
       guestId: guestKey,
       guestUid,
       guestRosterVersion: cleanGuestVersion,
+      guestProtocolVersion,
+      roundDurationSec: dualV2 ? getRoundDurationSeconds(room.minigameType) : (room.minigameType === 'silhouette' ? 120 : 15),
+      roundReadyBy: dualV2 ? {} : undefined,
       memberUids: uniqueUids([...(room.memberUids || []), guestUid]),
       players: { ...players, [guestKey]: toRoomPlayer(guest) },
       scores: { ...(room.scores || {}), [guestKey]: 0 },
       state: 'countdown',
+      countdownStartedAt: dualV2 ? null : now,
+      countdownEndsAt: dualV2
+        ? now + (ROOM_READY_MAX_WAIT_MS + ROOM_COUNTDOWN_SECONDS * 1000)
+        : now + ROOM_COUNTDOWN_SECONDS * 1000,
+      updatedAt: now,
+    },
+  };
+}
+
+/**
+ * Records that a v2 player has mounted the match screen & loaded the round.
+ * Once both players are ready, starts the synchronized 3-2-1 countdown.
+ */
+export function applyRoomReadyAck(
+  room: RoomRecord,
+  rawPlayerId: string,
+  phase: RoomPhase,
+  now: number
+): RoomRecord | null {
+  if (room.state !== 'countdown' || !isSamePhase(room, phase, false)) return null;
+  if (!isDualV2Protocol(room)) return null;
+  const playerKey = getRoomPlayerKey(rawPlayerId);
+  if (!room.players?.[playerKey]) return null;
+  const existingReady = room.roundReadyBy || {};
+  if (existingReady[playerKey] && room.countdownStartedAt) return null;
+
+  const nextReady: Record<string, number> = {
+    ...existingReady,
+    [playerKey]: existingReady[playerKey] || now,
+  };
+  const bothReady =
+    Boolean(room.hostId && nextReady[room.hostId]) &&
+    Boolean(room.guestId && nextReady[room.guestId]);
+
+  if (bothReady && !room.countdownStartedAt) {
+    return {
+      ...room,
+      roundReadyBy: nextReady,
       countdownStartedAt: now,
       countdownEndsAt: now + ROOM_COUNTDOWN_SECONDS * 1000,
       updatedAt: now,
-    },
+    };
+  }
+  if (existingReady[playerKey]) return null;
+  return {
+    ...room,
+    roundReadyBy: nextReady,
+    updatedAt: now,
   };
 }
 
@@ -718,14 +775,18 @@ export function applyRoomAdvance(room: RoomRecord, phase: RoomPhase, now: number
 
   const isXox = room.minigameType === 'xox';
   const xoxStarter = nextIdx % 2 === 0 ? room.hostId : room.guestId || room.hostId;
+  const dualV2 = isDualV2Protocol(room);
 
   return {
     ...room,
     currentRoundIndex: nextIdx,
     roundIndex: nextIdx,
     state: 'countdown',
-    countdownStartedAt: now,
-    countdownEndsAt: now + ROOM_COUNTDOWN_SECONDS * 1000,
+    roundReadyBy: dualV2 ? {} : undefined,
+    countdownStartedAt: dualV2 ? null : now,
+    countdownEndsAt: dualV2
+      ? now + (ROOM_READY_MAX_WAIT_MS + ROOM_COUNTDOWN_SECONDS * 1000)
+      : now + ROOM_COUNTDOWN_SECONDS * 1000,
     roundStartedAt: null,
     roundWinnerId: null,
     roundEndReason: null,
