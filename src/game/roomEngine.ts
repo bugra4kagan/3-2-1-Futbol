@@ -120,6 +120,8 @@ export interface RoomRecord {
   matchSeq: number;
   countdownStartedAt?: number | null;
   countdownEndsAt?: number | null;
+  roundDurationSec?: number;
+  roundReadyBy?: Record<string, number>;
   roundStartedAt: number | null;
   roundWinnerId: string | null;
   roundEndReason: RoomEndReason | null;
@@ -351,6 +353,7 @@ export function createRoomRecord(params: {
     matchSeq: 1,
     countdownStartedAt: guestId ? params.now : null,
     countdownEndsAt: guestId ? params.now + ROOM_COUNTDOWN_SECONDS * 1000 : null,
+    roundDurationSec: getRoundDurationSeconds(params.minigameType),
     roundStartedAt: null,
     roundWinnerId: null,
     roundEndReason: null,
@@ -655,22 +658,35 @@ export function applyRoomAnswer(
 export function applyRoomExpire(room: RoomRecord, phase: RoomPhase, now: number): RoomRecord | null {
   if (room.state !== 'playing' || !isSamePhase(room, phase, true)) return null;
 
+  const effectiveDurationSec =
+    typeof room.roundDurationSec === 'number' && room.roundDurationSec > 0
+      ? room.roundDurationSec
+      : getRoundDurationSeconds(room.minigameType);
+
+  if (
+    typeof room.roundStartedAt === 'number' &&
+    now + 1500 < room.roundStartedAt + effectiveDurationSec * 1000
+  ) {
+    return null;
+  }
+
   if (room.minigameType === 'xox') {
     const nextTimeouts = (room.xoxConsecutiveTimeouts ?? 0) + 1;
-    if (nextTimeouts < ROOM_XOX_MAX_CONSECUTIVE_TIMEOUTS) {
-      const keys = Object.keys(room.players || {});
-      const turnKey = room.xoxTurnPlayerId || room.hostId;
-      const oppKey = keys.find((k) => k !== turnKey) || room.hostId;
-      return {
-        ...room,
-        xoxTurnPlayerId: oppKey,
-        turnSeq: room.turnSeq + 1,
-        xoxConsecutiveTimeouts: nextTimeouts,
-        xoxNotice: 'Süre doldu, sıra rakibe geçti!',
-        roundStartedAt: now,
-        updatedAt: now,
-      };
-    }
+    const keys = Object.keys(room.players || {});
+    const turnKey = room.xoxTurnPlayerId || room.hostId;
+    const oppKey = keys.find((k) => k !== turnKey) || room.hostId;
+    return {
+      ...room,
+      xoxTurnPlayerId: oppKey,
+      turnSeq: room.turnSeq + 1,
+      xoxConsecutiveTimeouts: nextTimeouts,
+      xoxNotice:
+        nextTimeouts >= 2
+          ? 'İki oyuncu da pas geçti! Tahta korunuyor, sıra rakibe geçti.'
+          : 'Süre doldu, sıra rakibe geçti!',
+      roundStartedAt: now,
+      updatedAt: now,
+    };
   }
 
   return {

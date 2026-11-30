@@ -31,7 +31,11 @@ export const AnimatedIntro: React.FC<AnimatedIntroProps> = ({
   }, []);
 
   const handleStart = () => {
-    sounds.playWhistle();
+    try {
+      sounds.playWhistle();
+    } catch {
+      // ignore audio context errors on restricted WebViews
+    }
     onEnter();
   };
 

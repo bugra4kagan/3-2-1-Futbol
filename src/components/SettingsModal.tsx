@@ -33,7 +33,6 @@ import { isAdsEnabled, isRealMoneyIapEnabled } from '../game/monetizationFlags';
 import { sounds } from '../utils/audio';
 import { haptics, isHapticsEnabled, setHapticsEnabled } from '../utils/haptics';
 import { getAppVersionMetadata } from '../game/appVersion';
-import { GameLogoAppIconPreview } from './GameLogo';
 
 export interface CloudUserSummary {
   uid: string;
@@ -201,14 +200,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
         {/* Scrollable Content */}
         <div className="flex-1 overflow-y-auto pt-4 space-y-4 pr-0.5">
-          {/* App Brand & Store Icon Preview */}
-          <section
-            data-testid="settings-brand-preview"
-            className="p-3.5 rounded-2xl bg-[#0F273E] border border-[#E5B94F]/35 flex items-center justify-between gap-3"
-          >
-            <GameLogoAppIconPreview />
-          </section>
-
           {/* 1. Sound On/Off */}
           <section className="p-3.5 rounded-2xl bg-[#0E3120] border border-white/15 flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">

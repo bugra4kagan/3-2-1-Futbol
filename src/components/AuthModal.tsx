@@ -1150,12 +1150,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               <button
                 type="submit"
                 data-testid="auth-save-btn"
-                disabled={
-                  !termsAccepted ||
-                  isSubmitting ||
-                  nameCheckState === 'taken' ||
-                  nameCheckState === 'invalid'
-                }
+                disabled={isSubmitting}
                 className="w-full py-3.5 px-4 rounded-xl bg-[#168A52] hover:bg-[#22C55E] disabled:opacity-50 disabled:cursor-not-allowed text-[#FFFFFF] font-display font-extrabold text-xl tracking-wider uppercase transition active:scale-95 shadow-lg flex items-center justify-center gap-2 cursor-pointer"
               >
                 {savedSuccess ? (
