@@ -450,12 +450,12 @@ test('all 464+ PLAYERS preserve 314 base players + 50 + 50 + 50 new players with
   assert.equal(MAX_SILHOUETTE_ATTEMPTS, 8);
 });
 
-test('roundTiming returns 120s for silhouette and 15s for all other minigames with clean m:ss formatting', () => {
+test('roundTiming returns 120s for silhouette and 20s for all other minigames with clean m:ss formatting', () => {
   assert.equal(getRoundDurationSeconds('silhouette'), 120);
-  assert.equal(getRoundDurationSeconds('two_clubs'), 15);
-  assert.equal(getRoundDurationSeconds('career'), 15);
-  assert.equal(getRoundDurationSeconds('country_club'), 15);
-  assert.equal(getRoundDurationSeconds('xox'), 15);
+  assert.equal(getRoundDurationSeconds('two_clubs'), 20);
+  assert.equal(getRoundDurationSeconds('career'), 20);
+  assert.equal(getRoundDurationSeconds('country_club'), 20);
+  assert.equal(getRoundDurationSeconds('xox'), 20);
 
   assert.equal(formatRoundTimer(120), '2:00');
   assert.equal(formatRoundTimer(75), '1:15');

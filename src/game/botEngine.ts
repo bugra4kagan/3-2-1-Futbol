@@ -180,7 +180,7 @@ export function getBotRoundPlan(
   const scaledMin = Math.round(cfg.minDelayMs * factor);
   const scaledMax = Math.round(cfg.maxDelayMs * factor);
   const clampedMin = Math.max(cfg.minDelayMs, Math.min(cfg.maxDelayMs - 500, scaledMin));
-  const clampedMax = Math.max(clampedMin + 500, Math.min(Math.min(14400, cfg.maxDelayMs), scaledMax));
+  const clampedMax = Math.max(clampedMin + 500, Math.min(Math.min(18800, cfg.maxDelayMs), scaledMax));
 
   return {
     minDelayMs: clampedMin,

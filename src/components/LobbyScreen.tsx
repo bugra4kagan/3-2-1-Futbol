@@ -98,7 +98,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = React.memo(({
   return (
     <div
       data-testid="lobby-screen"
-      className="relative min-h-[100dvh] w-full flex flex-col items-center px-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pitch-turf-backdrop text-[#F5F3EB] overflow-x-clip"
+      className="relative w-full flex-1 flex flex-col items-center px-4 pb-[calc(5.25rem+env(safe-area-inset-bottom))] pitch-turf-backdrop text-[#F5F3EB] overflow-x-clip"
     >
       {/* Lightweight Vector Pitch Markings (Halfway line & center circle, zero blur) */}
       <svg
@@ -198,7 +198,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = React.memo(({
       </header>
 
       {/* Strictly Vertical Portrait Main Menu — Logo Centered Above 3 Full-Width Stacked Match Buttons */}
-      <main className="relative z-10 w-full max-w-[520px] mx-auto flex-1 flex flex-col items-center justify-start pt-4 sm:pt-6 pb-4 space-y-4 text-center">
+      <main className="relative z-10 w-full max-w-[520px] mx-auto flex-1 flex flex-col items-center justify-between pt-4 sm:pt-6 pb-2 gap-4 text-center">
         <div className="w-full flex flex-col items-center space-y-4">
           <div className="flex flex-col items-center text-center">
             <div className="relative mb-2 sm:mb-2.5 flex items-center justify-center">

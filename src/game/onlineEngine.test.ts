@@ -218,10 +218,10 @@ test('silhouette online room allocates 120 seconds per round vs 15 seconds for s
   assert.equal(silRoom.players[0].stats.fastestAnswerSec, 25);
 
   const stdRoom = engine.createRoom(p1, 'two_clubs');
-  assert.equal(stdRoom.roundTimeRemaining, 15);
+  assert.equal(stdRoom.roundTimeRemaining, 20);
   engine.joinRoom(stdRoom.code, p2);
   engine.startRound(stdRoom);
-  assert.equal(stdRoom.roundTimeRemaining, 15);
+  assert.equal(stdRoom.roundTimeRemaining, 20);
 });
 
 test('silhouette online room enforces 8-attempt cap and ends round with 0 points when both players exhaust 8 tries', () => {

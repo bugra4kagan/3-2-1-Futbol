@@ -2898,7 +2898,7 @@ trackGameEvent('match_start', { mode: 'bot', minigame: selectedMinigame, difficu
       const initialXox: XoxRuntimeState = {
         board: createEmptyXoxBoard(),
         currentTurnPlayerId: starterId,
-        turnTimeRemaining: 15,
+        turnTimeRemaining: getRoundDurationSeconds('xox'),
         winningCells: null,
       };
       setXoxState(initialXox);
@@ -3058,23 +3058,25 @@ trackGameEvent('match_start', { mode: 'bot', minigame: selectedMinigame, difficu
   const handleRoundTimeExpired = () => {
     if (minigameTypeRef.current === 'xox' && xoxStateRef.current) {
       soloXoxTimeoutsRef.current += 1;
-      if (soloXoxTimeoutsRef.current < 4) {
-        const cur = xoxStateRef.current;
-        const nextTurnId =
-          cur.currentTurnPlayerId === player1Ref.current.id
-            ? player2Ref.current.id
-            : player1Ref.current.id;
-        const updated: XoxRuntimeState = {
-          ...cur,
-          currentTurnPlayerId: nextTurnId,
-          turnTimeRemaining: 15,
-        };
-        setXoxState(updated);
-        xoxStateRef.current = updated;
-        setXoxNotice('Süre doldu, sıra geçti!');
-        startActiveRound();
-        return;
-      }
+      const cur = xoxStateRef.current;
+      const nextTurnId =
+        cur.currentTurnPlayerId === player1Ref.current.id
+          ? player2Ref.current.id
+          : player1Ref.current.id;
+      const updated: XoxRuntimeState = {
+        ...cur,
+        currentTurnPlayerId: nextTurnId,
+        turnTimeRemaining: getRoundDurationSeconds('xox'),
+      };
+      setXoxState(updated);
+      xoxStateRef.current = updated;
+      setXoxNotice(
+        soloXoxTimeoutsRef.current >= 2
+          ? 'İki oyuncu da pas geçti! Tahta korunuyor, sıra geçti.'
+          : 'Süre doldu, sıra geçti!'
+      );
+      startActiveRound();
+      return;
     }
 
     setIsRoundPlaying(false);
@@ -3708,7 +3710,13 @@ trackGameEvent('match_start', { mode: 'bot', minigame: selectedMinigame, difficu
           setOnlineSilhouetteExhausted(false);
           setIsRoundPlaying(false);
           setServerWrongFeedback(null);
-          setTimeRemaining(getRoundDurationSeconds(room.minigameType));
+          setTimeRemaining(
+            typeof room.roundDurationSec === 'number' && room.roundDurationSec > 0
+              ? room.roundDurationSec
+              : room.minigameType === 'silhouette'
+              ? 120
+              : 15
+          );
           setRematchState('idle');
 
           // Synchronized 3-2-1 countdown anchored to shared countdownEndsAt via server clock.
@@ -3755,7 +3763,12 @@ trackGameEvent('match_start', { mode: 'bot', minigame: selectedMinigame, difficu
           roomPhaseKeyRef.current = phaseKey;
           stopOnlineRoomTimers();
 
-          const totalSec = getRoundDurationSeconds(room.minigameType);
+          const totalSec =
+            typeof room.roundDurationSec === 'number' && room.roundDurationSec > 0
+              ? room.roundDurationSec
+              : room.minigameType === 'silhouette'
+              ? 120
+              : 15;
           const serverNow = getAuthoritativeServerNowMs();
           const useSharedRoundStart =
             typeof room.roundStartedAt === 'number' &&
@@ -5766,7 +5779,7 @@ trackGameEvent('match_start', { mode: 'bot', minigame: selectedMinigame, difficu
       data-testid="app-container"
       data-state={screen}
       style={
-        screen === 'playing' && matchViewportState.height
+        screen === 'playing' && matchViewportState.isKeyboardOpen && matchViewportState.height
           ? {
               height: `${matchViewportState.height}px`,
               minHeight: `${matchViewportState.height}px`,

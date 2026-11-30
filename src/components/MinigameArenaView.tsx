@@ -213,7 +213,7 @@ export const MinigameArenaView: React.FC<MinigameArenaViewProps> = React.memo(({
     };
   }, []);
 
-  // Focus input when active round begins
+  // Focus input when active round begins (zero artificial delay for snappy IME)
   useEffect(() => {
     lastSubmitRef.current = { value: '', at: 0 };
     if (focusTimerRef.current) {
@@ -221,21 +221,16 @@ export const MinigameArenaView: React.FC<MinigameArenaViewProps> = React.memo(({
       focusTimerRef.current = null;
     }
     if (!disabled && !isXox) {
-      focusTimerRef.current = setTimeout(() => {
-        focusTimerRef.current = null;
+      const rafId = requestAnimationFrame(() => {
         try {
           inputRef.current?.focus({ preventScroll: true });
         } catch {
           inputRef.current?.focus();
         }
-      }, 90);
+      });
+      return () => cancelAnimationFrame(rafId);
     }
-    return () => {
-      if (focusTimerRef.current) {
-        clearTimeout(focusTimerRef.current);
-        focusTimerRef.current = null;
-      }
-    };
+    return undefined;
   }, [roundKey, disabled, isXox]);
 
   // Clear selected cell if it gets claimed
@@ -1344,7 +1339,11 @@ export const MinigameArenaView: React.FC<MinigameArenaViewProps> = React.memo(({
               spellCheck={false}
               data-testid="match-answer-input"
               value={answerInput}
-              onFocus={() => setShowAutocomplete(true)}
+              onFocus={() => {
+                if (answerInput.trim().length >= 2) {
+                  setShowAutocomplete(true);
+                }
+              }}
               onBlur={() => {
                 setTimeout(() => setShowAutocomplete(false), 180);
               }}

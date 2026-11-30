@@ -201,42 +201,44 @@ test('xox: move passes the turn and bumps turnSeq; wrong player is rejected', ()
   assert.equal(taken.outcome.reason, 'invalid_cell');
 });
 
-test('expire: standard round times out once; stale phase is ignored', () => {
+test('expire: standard round times out once; stale phase and premature 15s expiry are ignored', () => {
   const room = playingRoom();
   const phase = getRoomPhase(room);
-  const expired = applyRoomExpire(room, phase, NOW + 20000);
+  assert.equal(applyRoomExpire(room, phase, (room.roundStartedAt ?? NOW) + 15000), null, '15s cannot prematurely expire 20s round');
+  const expired = applyRoomExpire(room, phase, NOW + 24000);
   assert.ok(expired);
   assert.equal(expired.state, 'round_ended');
   assert.equal(expired.roundEndReason, 'timeout');
-  assert.equal(applyRoomExpire(expired, phase, NOW + 20100), null);
+  assert.equal(applyRoomExpire(expired, phase, NOW + 24100), null);
 });
 
-test('expire: xox passes the turn first, then ends the round', () => {
+test('expire: xox passes the turn and preserves the board even after consecutive timeouts', () => {
   const room = playingRoom('xox');
-  const first = applyRoomExpire(room, getRoomPhase(room), NOW + 20000);
+  const first = applyRoomExpire(room, getRoomPhase(room), NOW + 24000);
   assert.ok(first);
   assert.equal(first.state, 'playing');
   assert.equal(first.xoxTurnPlayerId, 'u_guest02');
-  assert.equal(applyRoomExpire(first, getRoomPhase(room), NOW + 20001), null, 'old turn phase is stale');
+  assert.equal(applyRoomExpire(first, getRoomPhase(room), NOW + 24001), null, 'old turn phase is stale');
 
-  const second = applyRoomExpire(first, getRoomPhase(first), NOW + 36000);
+  const second = applyRoomExpire(first, getRoomPhase(first), NOW + 45000);
   assert.ok(second);
-  assert.equal(second.state, 'round_ended');
-  assert.equal(second.roundEndReason, 'timeout');
+  assert.equal(second.state, 'playing');
+  assert.equal(second.xoxTurnPlayerId, 'u_host01');
+  assert.equal(second.xoxConsecutiveTimeouts, 2);
 });
 
 test('advance goes to next countdown, and to game over at 3 points', () => {
   const room = playingRoom();
-  const ended = applyRoomExpire(room, getRoomPhase(room), NOW + 20000);
+  const ended = applyRoomExpire(room, getRoomPhase(room), NOW + 24000);
   assert.ok(ended);
-  const next = applyRoomAdvance(ended, getRoomPhase(ended), NOW + 24000);
+  const next = applyRoomAdvance(ended, getRoomPhase(ended), NOW + 28000);
   assert.ok(next);
   assert.equal(next.state, 'countdown');
   assert.equal(next.currentRoundIndex, 1);
-  assert.equal(applyRoomAdvance(next, getRoomPhase(ended), NOW + 24100), null);
+  assert.equal(applyRoomAdvance(next, getRoomPhase(ended), NOW + 28100), null);
 
   const winning: RoomRecord = { ...ended, scores: { ...ended.scores, u_guest02: 3 } };
-  const over = applyRoomAdvance(winning, getRoomPhase(winning), NOW + 24000);
+  const over = applyRoomAdvance(winning, getRoomPhase(winning), NOW + 28000);
   assert.equal(over?.state, 'game_over');
 });
 

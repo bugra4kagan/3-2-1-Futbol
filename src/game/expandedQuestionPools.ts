@@ -609,87 +609,114 @@ export function buildExpandedXoxBoards(
   });
 
   const pairUsage = new Map<string, number>();
+  const rowUsage = new Map<string, number>();
+  const maxClubBoards = Math.max(4, Math.ceil((needed * 3) / Math.max(1, clubAxes.length)) + 2);
 
-  outer: for (let r1 = 0; r1 < clubAxes.length; r1 += 1) {
-    for (let r2 = r1 + 1; r2 < clubAxes.length; r2 += 1) {
-      const cSet2 = new Set(compatColsPerRow[r2]);
-      const commonCols12 = compatColsPerRow[r1].filter((cIdx) => cSet2.has(cIdx));
-      if (commonCols12.length < 3) continue;
+  // Rotate through least-used row clubs so no single club (e.g. Genoa) dominates XOX boards
+  let safetyPasses = 0;
+  while (generated.length < needed && safetyPasses < clubAxes.length * 4) {
+    safetyPasses += 1;
+    let addedInPass = 0;
+    const sortedRowIndices = clubAxes
+      .map((_, idx) => idx)
+      .sort((a, b) => {
+        const ua = rowUsage.get(clubAxes[a].cond.id) || 0;
+        const ub = rowUsage.get(clubAxes[b].cond.id) || 0;
+        if (ua !== ub) return ua - ub;
+        return ((a + safetyPasses * 7) % clubAxes.length) - ((b + safetyPasses * 7) % clubAxes.length);
+      });
 
-      for (let r3 = r2 + 1; r3 < clubAxes.length; r3 += 1) {
-        const cSet3 = new Set(compatColsPerRow[r3]);
-        const commonCols123 = commonCols12.filter((cIdx) => cSet3.has(cIdx));
-        if (commonCols123.length < 3) continue;
+    for (let i1 = 0; i1 < sortedRowIndices.length && generated.length < needed; i1 += 1) {
+      const r1 = sortedRowIndices[i1];
+      if ((rowUsage.get(clubAxes[r1].cond.id) || 0) >= maxClubBoards) continue;
+      if (compatColsPerRow[r1].length < 3) continue;
 
-        const sortedCols = [...commonCols123].sort((a, b) => {
-          const ua = pairUsage.get(colAxesPool[a].cond.id) || 0;
-          const ub = pairUsage.get(colAxesPool[b].cond.id) || 0;
-          return ua - ub;
-        });
+      let createdForR1 = false;
+      for (let i2 = i1 + 1; i2 < sortedRowIndices.length && !createdForR1; i2 += 1) {
+        const r2 = sortedRowIndices[i2];
+        if ((rowUsage.get(clubAxes[r2].cond.id) || 0) >= maxClubBoards) continue;
+        const cSet2 = new Set(compatColsPerRow[r2]);
+        const commonCols12 = compatColsPerRow[r1].filter((cIdx) => cSet2.has(cIdx));
+        if (commonCols12.length < 3) continue;
 
-        const rowTriplet = [clubAxes[r1], clubAxes[r2], clubAxes[r3]];
-        const rowSig = rowTriplet.map((r) => `${r.cond.type}:${r.cond.id}`).sort().join('|');
+        for (let i3 = i2 + 1; i3 < sortedRowIndices.length && !createdForR1; i3 += 1) {
+          const r3 = sortedRowIndices[i3];
+          if ((rowUsage.get(clubAxes[r3].cond.id) || 0) >= maxClubBoards) continue;
+          const cSet3 = new Set(compatColsPerRow[r3]);
+          const commonCols123 = commonCols12.filter((cIdx) => cSet3.has(cIdx));
+          if (commonCols123.length < 3) continue;
 
-        let colTripletsCreatedForRows = 0;
-        for (let ci = 0; ci < sortedCols.length && colTripletsCreatedForRows < 2; ci += 3) {
-          if (ci + 2 >= sortedCols.length) break;
-          const c1 = colAxesPool[sortedCols[ci]];
-          const c2 = colAxesPool[sortedCols[ci + 1]];
-          const c3 = colAxesPool[sortedCols[ci + 2]];
-          const colSig = [c1, c2, c3].map((c) => `${c.cond.type}:${c.cond.id}`).sort().join('|');
-          const sigKey = `${rowSig}::${colSig}`;
-          if (seenSignatures.has(sigKey)) continue;
-
-          const allAxisIds = new Set([
-            ...rowTriplet.map((r) => `${r.cond.type}:${r.cond.id}`),
-            ...[c1, c2, c3].map((c) => `${c.cond.type}:${c.cond.id}`),
-          ]);
-          if (allAxisIds.size !== 6) continue;
-
-          const colTriplet = [c1, c2, c3];
-          const cellValidPlayerIds: Record<string, string[]> = {};
-          let validBoard = true;
-
-          for (let rr = 0; rr < 3; rr += 1) {
-            for (let cc = 0; cc < 3; cc += 1) {
-              const ids = intersectIds(rowTriplet[rr].members, colTriplet[cc].members);
-              if (ids.length < 2) {
-                validBoard = false;
-                break;
-              }
-              cellValidPlayerIds[`${rr}_${cc}`] = ids;
-            }
-            if (!validBoard) break;
-          }
-
-          if (!validBoard) continue;
-
-          seenSignatures.add(sigKey);
-          seenSignatures.add(`${colSig}::${rowSig}`);
-          colTripletsCreatedForRows += 1;
-
-          for (const col of colTriplet) {
-            pairUsage.set(col.cond.id, (pairUsage.get(col.cond.id) || 0) + 1);
-          }
-
-          const idxNum = generated.length + 1;
-          const boardId = existingIds.has(`xox_auto_${idxNum}`)
-            ? `xox_auto_${idxNum}_ext`
-            : `xox_auto_${idxNum}`;
-          generated.push({
-            id: boardId,
-            title: `${rowTriplet[0].cond.label} • ${rowTriplet[1].cond.label} • ${rowTriplet[2].cond.label}`,
-            rows: [rowTriplet[0].cond, rowTriplet[1].cond, rowTriplet[2].cond],
-            cols: [colTriplet[0].cond, colTriplet[1].cond, colTriplet[2].cond],
-            cellValidPlayerIds,
+          const sortedCols = [...commonCols123].sort((a, b) => {
+            const ua = pairUsage.get(colAxesPool[a].cond.id) || 0;
+            const ub = pairUsage.get(colAxesPool[b].cond.id) || 0;
+            return ua - ub;
           });
 
-          if (generated.length >= needed) {
-            break outer;
+          const rowTriplet = [clubAxes[r1], clubAxes[r2], clubAxes[r3]];
+          const rowSig = rowTriplet.map((r) => `${r.cond.type}:${r.cond.id}`).sort().join('|');
+
+          for (let ci = 0; ci < sortedCols.length; ci += 3) {
+            if (ci + 2 >= sortedCols.length) break;
+            const c1 = colAxesPool[sortedCols[ci]];
+            const c2 = colAxesPool[sortedCols[ci + 1]];
+            const c3 = colAxesPool[sortedCols[ci + 2]];
+            const colSig = [c1, c2, c3].map((c) => `${c.cond.type}:${c.cond.id}`).sort().join('|');
+            const sigKey = `${rowSig}::${colSig}`;
+            if (seenSignatures.has(sigKey)) continue;
+
+            const allAxisIds = new Set([
+              ...rowTriplet.map((r) => `${r.cond.type}:${r.cond.id}`),
+              ...[c1, c2, c3].map((c) => `${c.cond.type}:${c.cond.id}`),
+            ]);
+            if (allAxisIds.size !== 6) continue;
+
+            const colTriplet = [c1, c2, c3];
+            const cellValidPlayerIds: Record<string, string[]> = {};
+            let validBoard = true;
+
+            for (let rr = 0; rr < 3; rr += 1) {
+              for (let cc = 0; cc < 3; cc += 1) {
+                const ids = intersectIds(rowTriplet[rr].members, colTriplet[cc].members);
+                if (ids.length < 2) {
+                  validBoard = false;
+                  break;
+                }
+                cellValidPlayerIds[`${rr}_${cc}`] = ids;
+              }
+              if (!validBoard) break;
+            }
+
+            if (!validBoard) continue;
+
+            seenSignatures.add(sigKey);
+            seenSignatures.add(`${colSig}::${rowSig}`);
+            createdForR1 = true;
+            addedInPass += 1;
+
+            for (const row of rowTriplet) {
+              rowUsage.set(row.cond.id, (rowUsage.get(row.cond.id) || 0) + 1);
+            }
+            for (const col of colTriplet) {
+              pairUsage.set(col.cond.id, (pairUsage.get(col.cond.id) || 0) + 1);
+            }
+
+            const idxNum = generated.length + 1;
+            const boardId = existingIds.has(`xox_auto_${idxNum}`)
+              ? `xox_auto_${idxNum}_ext`
+              : `xox_auto_${idxNum}`;
+            generated.push({
+              id: boardId,
+              title: `${rowTriplet[0].cond.label} • ${rowTriplet[1].cond.label} • ${rowTriplet[2].cond.label}`,
+              rows: [rowTriplet[0].cond, rowTriplet[1].cond, rowTriplet[2].cond],
+              cols: [colTriplet[0].cond, colTriplet[1].cond, colTriplet[2].cond],
+              cellValidPlayerIds,
+            });
+            break;
           }
         }
       }
     }
+    if (addedInPass === 0) break;
   }
 
   return [...validCurated, ...generated];

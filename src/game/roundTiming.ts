@@ -1,11 +1,11 @@
 import { MinigameType } from './types';
 
 export function getRoundDurationSeconds(minigameType: MinigameType): number {
-  return minigameType === 'silhouette' ? 120 : 15;
+  return minigameType === 'silhouette' ? 120 : 20;
 }
 
 export function getClutchThresholdSeconds(minigameType: MinigameType): number {
-  return minigameType === 'silhouette' ? 15 : 4;
+  return minigameType === 'silhouette' ? 15 : 5;
 }
 
 export function formatRoundTimer(seconds: number): string {

@@ -145,8 +145,8 @@ test('Android build config, Credential Manager plugin registration, versionCode 
     'utf8'
   );
   assert.match(buildGradle, /applicationId\s+"com\.futbol321\.challenge"/);
-  assert.match(buildGradle, /versionCode\s+7\b/);
-  assert.match(buildGradle, /versionName\s+"1\.1\.2"/);
+  assert.match(buildGradle, /versionCode\s+8\b/);
+  assert.match(buildGradle, /versionName\s+"1\.1\.3"/);
   assert.match(buildGradle, /androidx\.credentials:credentials:/);
   assert.match(buildGradle, /androidx\.credentials:credentials-play-services-auth:/);
   assert.match(buildGradle, /com\.google\.android\.libraries\.identity\.googleid:googleid:/);
@@ -171,8 +171,8 @@ test('Android build config, Credential Manager plugin registration, versionCode 
     path.resolve(process.cwd(), '.github/workflows/build-android.yml'),
     'utf8'
   );
-  assert.match(workflow, /versionCode 7/);
-  assert.match(workflow, /versionName "1\.1\.2"/);
+  assert.match(workflow, /versionCode 8/);
+  assert.match(workflow, /versionName "1\.1\.3"/);
   assert.doesNotMatch(workflow, /branches:\s*\n\s*-\s*main/);
 
   const googleServices = JSON.parse(
