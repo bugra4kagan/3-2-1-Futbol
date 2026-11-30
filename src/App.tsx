@@ -313,6 +313,7 @@ import {
   getRoomPhaseKey,
   getRoomPlayerKey,
   getRoomRoundPayload,
+  computeSynchronizedCountdownStep,
   isDualV2Protocol,
   normalizeRoomCode,
   parseRoomXoxState,
@@ -3757,28 +3758,32 @@ trackGameEvent('match_start', { mode: 'bot', minigame: selectedMinigame, difficu
           const initialDelayMs = useSharedClock ? Math.max(0, rawRemaining) : 3000;
           const visualSpanMs = Math.max(1200, Math.min(3000, initialDelayMs));
 
-          const computeCount = () => {
-            const remMs = useSharedClock
-              ? (room.countdownEndsAt as number) - getAuthoritativeServerNowMs()
-              : 3000 - (Date.now() - localCountdownStartMs);
-            if (remMs <= 0) return 0;
-            if (initialDelayMs <= 150) return 0;
-            const ratio = remMs / visualSpanMs;
-            return Math.min(3, Math.max(1, Math.ceil(ratio * 3)));
-          };
+          const computeCount = () =>
+            computeSynchronizedCountdownStep({
+              countdownEndsAt: room.countdownEndsAt,
+              serverNowMs: getAuthoritativeServerNowMs(),
+              visualSpanMs,
+              localElapsedMs: Date.now() - localCountdownStartMs,
+              useSharedClock,
+            });
 
           const firstStep = computeCount();
+          let lastShownStep = firstStep;
           setCountdown(firstStep);
           if (firstStep > 0) haptics.countdown();
           roomTickTimerRef.current = setInterval(() => {
             const nextVal = computeCount();
-            setCountdown(nextVal);
+            if (nextVal !== lastShownStep) {
+              lastShownStep = nextVal;
+              setCountdown(nextVal);
+              if (nextVal > 0) haptics.countdown();
+            }
             if (nextVal <= 0 && roomTickTimerRef.current) {
               clearInterval(roomTickTimerRef.current);
               roomTickTimerRef.current = null;
             }
-          }, 100);
-          scheduleRoomAction(initialDelayMs, () => beginRoomRound(code, phase));
+          }, 80);
+          scheduleRoomAction(initialDelayMs + 120, () => beginRoomRound(code, phase));
         }
         return;
       }

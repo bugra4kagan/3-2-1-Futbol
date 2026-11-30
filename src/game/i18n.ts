@@ -124,13 +124,13 @@ const TR_TRANSLATIONS = {
   tutorialStart: 'Başla',
   tutorialStep1Title: '4 Futbol Mini Oyunu',
   tutorialStep1Desc:
-    'İki Kulüp, Futbol XOX, Kariyer Yolu ve Ülke + Kulüp modlarında 3.000+ futbolcu veritabanıyla 1v1 ya da bota karşı yarış!',
-  tutorialStep2Title: 'Enerji & Coin Sistemi',
+    'İki Kulüp, Futbol XOX, Kariyer Yolu ve Ülke + Kulüp modlarında 24.959 futbolcu ve 345 kulüp ile 1v1 ya da bota karşı 20 saniyede yarış!',
+  tutorialStep2Title: 'Lig Puanı & 20 Sn Kuralı',
   tutorialStep2Desc:
-    'Her maça girişte 1 ⚡ Enerji harcanır; galibiyette +1 Enerji anında iade edilir! Günlük seri, çark ve maçlardan Coin kazan.',
-  tutorialStep3Title: 'Anime Avatar & Yıldız PP',
+    'Her turda 20 saniye cevap süren var! Galibiyette +100 LP, mağlubiyette -50 LP, beraberlikte 0 LP (minimum 0 LP).',
+  tutorialStep3Title: 'Arkadaşlar & Profil',
   tutorialStep3Desc:
-    'Profilinde kendi anime futbolcunu sıfırdan tasarla, forma/vizör/aura aç veya mağazadan Yıldız Futbolcu PP’leri kuşan!',
+    'Arkadaş ekle, özel oda koduyla 1v1 oyna, rozetlerini, profil ikonlarını ve maç istatistiklerini profilinde sergile!',
   tutorialStep4Title: 'Sahaya Çıkmaya Hazırsın!',
   tutorialStep4Desc:
     'Favori kulübünü seç, ilk maçına başla ve Haftalık Lig kupası için zirveye tırman!',
@@ -219,13 +219,13 @@ export const TRANSLATIONS: Record<AppLanguage, Record<TranslationKey, string>> =
     tutorialStart: 'Start',
     tutorialStep1Title: '4 Football Mini-Games',
     tutorialStep1Desc:
-      'Compete 1v1 or against bots across Two Clubs, Football XOX, Career Path & Country + Club with 3,000+ players!',
-    tutorialStep2Title: 'Energy & Coins System',
+      'Compete 1v1 or against bots across Two Clubs, Football XOX, Career Path & Country + Club with 24,959 players in 20s rounds!',
+    tutorialStep2Title: 'League Points & 20s Rule',
     tutorialStep2Desc:
-      'Entering a match costs 1 ⚡ Energy—wins refund +1 Energy right back! Earn Coins from matches, streaks & daily wheel.',
-    tutorialStep3Title: 'Anime Avatar & Star PPs',
+      'You have 20 seconds per round! Win +100 LP, loss -50 LP, draw 0 LP (minimum 0 LP).',
+    tutorialStep3Title: 'Friends & Profile',
     tutorialStep3Desc:
-      'Build and dress up your own anime footballer avatar in Profile, unlock kits & visors, or equip Star Player PPs!',
+      'Add friends, play 1v1 via private room code, and showcase your badges, profile icons, and match stats!',
     tutorialStep4Title: 'Ready for Kickoff!',
     tutorialStep4Desc:
       'Pick your favorite club, jump into your first match, and climb the Weekly League!',

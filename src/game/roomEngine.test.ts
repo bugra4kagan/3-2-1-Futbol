@@ -24,6 +24,7 @@ import {
   REMATCH_REQUEST_COOLDOWN_MS,
   ROOM_READY_MAX_WAIT_MS,
   createRoomRecord,
+  computeSynchronizedCountdownStep,
   getRoomPhase,
   getRoomPhaseKey,
   getRoomRoundPayload,
@@ -571,4 +572,46 @@ test('reconnect lifecycle covers 5s/15s/30s drops, host & guest disconnects, XOX
   const legacyPayload = getRoomRoundPayload(normalizedLegacy);
   assert.ok(legacyPayload);
   assert.equal(legacyPayload.minigameType, 'career');
+});
+
+test('3-2-1 countdown never skips 1 under artificial latency or clock skew and starts 20s round at exact shared timestamp', () => {
+  const joined = applyRoomJoin(privateRoom('two_clubs'), guest, 'uidGuest', NOW);
+  assert.ok(joined.ok);
+  const r1 = applyRoomReadyAck(joined.room, host.id, getRoomPhase(joined.room), NOW + 100);
+  assert.ok(r1);
+  const r2 = applyRoomReadyAck(r1, guest.id, getRoomPhase(r1), NOW + 200);
+  assert.ok(r2);
+  const endsAt = r2.countdownEndsAt!;
+  assert.equal(endsAt, NOW + 3200);
+
+  // Even 100ms before countdownEndsAt, applyRoomBeginRound MUST reject so "1" is never cut short
+  assert.equal(applyRoomBeginRound(r2, getRoomPhase(r2), endsAt - 100), null);
+
+  // Device A (0ms latency) and Device B (900ms transit delay) both step through 3 -> 2 -> 1 -> 0
+  const stepsA = [0, 1000, 2000, 3000].map((dt) =>
+    computeSynchronizedCountdownStep({
+      countdownEndsAt: endsAt,
+      serverNowMs: r2.countdownStartedAt! + dt,
+      visualSpanMs: 3000,
+      useSharedClock: true,
+    })
+  );
+  assert.deepEqual(stepsA, [3, 2, 1, 0]);
+
+  const delayMs = 900;
+  const spanB = 3000 - delayMs;
+  const stepsB = [delayMs, delayMs + 700, delayMs + 1400, 3000].map((dt) =>
+    computeSynchronizedCountdownStep({
+      countdownEndsAt: endsAt,
+      serverNowMs: r2.countdownStartedAt! + dt,
+      visualSpanMs: spanB,
+      useSharedClock: true,
+    })
+  );
+  assert.deepEqual(stepsB, [3, 2, 1, 0]);
+
+  const started = applyRoomBeginRound(r2, getRoomPhase(r2), endsAt + 120);
+  assert.ok(started);
+  assert.equal(started.roundStartedAt, endsAt + 120);
+  assert.equal(started.roundDurationSec, 20);
 });
