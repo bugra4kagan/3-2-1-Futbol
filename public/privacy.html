@@ -139,21 +139,25 @@
           administrators) for moderation review. Blocked players are hidden from your views.
         </li>
         <li>
-          <strong>Advertising, Analytics &amp; Technical Diagnostics:</strong> In the v1.1.4 closed test,
-          third-party ads (AdMob), Firebase Analytics, and the <code>AD_ID</code> permission are disabled.
-          Only minimal app version, stability, and integrity signals (Firebase App Check / Google Play
-          Integrity) may be processed.
+          <strong>Advertising, Analytics &amp; Technical Diagnostics:</strong> In closed test releases
+          (v1.1.3 and v1.1.4), third-party ads (AdMob) and the <code>AD_ID</code> permission are disabled.
+          In <strong>v1.1.3</strong>, the Firebase Analytics Web/JS SDK (without Android <code>AD_ID</code>)
+          was active for basic gameplay/screen events (<code>screen_view</code>, <code>match_start</code>,
+          <code>match_complete</code>); starting in <strong>v1.1.4</strong>, Firebase Analytics is also
+          fully disabled and does not auto-initialize or send analytics events. Only minimal app version,
+          stability, and integrity signals (Firebase App Check / Google Play Integrity) may be processed.
         </li>
       </ul>
 
       <h2>2. Infrastructure &amp; Third-Party Services</h2>
       <ul>
         <li>
-          <strong>Google Firebase (Authentication, Cloud Firestore, Realtime Database, App Check):</strong>
+          <strong>Google Firebase (Authentication, Cloud Firestore, Realtime Database, App Check, and Analytics in v1.1.3):</strong>
           Used for optional sign-in, live 1v1 rooms and matchmaking queues (<code>rooms</code>,
           <code>matchmaking</code>), global leaderboard (<code>leaderboard</code>), cloud account backup
           (<code>users</code>, <code>publicProfiles</code>, <code>usernames</code>), and abuse prevention
-          via Firebase App Check with Google Play Integrity.
+          via Firebase App Check with Google Play Integrity. Firebase Analytics JS SDK was active in v1.1.3
+          for basic usage events and has been disabled starting in v1.1.4.
         </li>
         <li>
           <strong>Render Backend Server (<code>three-2-1-futbol-1.onrender.com</code>):</strong>

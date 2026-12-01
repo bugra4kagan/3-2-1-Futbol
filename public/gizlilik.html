@@ -141,21 +141,28 @@
           erişimine açık olarak) saklanır. Engellediğiniz kullanıcılar listelerinizden gizlenir.
         </li>
         <li>
-          <strong>Reklamlar, Analitik ve Teknik Tanı Verileri:</strong> Kapalı test sürümünde (v1.1.4)
-          üçüncü taraf reklam gösterimi (AdMob), Firebase Analytics ve <code>AD_ID</code> izni devre dışı bırakılmıştır.
-          Yalnızca temel uygulama sürümü, çökme önleme ve sunucu güvenliği (Firebase App Check /
-          Google Play Integrity) verileri işlenebilir.
+          <strong>Reklamlar, Analitik ve Teknik Tanı Verileri:</strong> Kapalı test sürümlerinde
+          (v1.1.3 ve v1.1.4) üçüncü taraf reklam gösterimi (AdMob) ve <code>AD_ID</code> izni devre
+          dışı bırakılmıştır. <strong>v1.1.3</strong> sürümünde Web/WebView katmanında yalnızca temel
+          ekran ve maç olayları (<code>screen_view</code>, <code>match_start</code>,
+          <code>match_complete</code>) için Firebase Analytics (JS SDK, <code>AD_ID</code> kullanmadan)
+          aktifti; <strong>v1.1.4</strong> itibarıyla Firebase Analytics de tamamen devre dışı
+          bırakılmış olup otomatik başlatılmaz ve analiz olayı göndermez. Yalnızca temel uygulama
+          sürümü, çökme önleme ve sunucu güvenliği (Firebase App Check / Google Play Integrity)
+          verileri işlenebilir.
         </li>
       </ul>
 
       <h2>2. Kullanılan Altyapı ve Üçüncü Taraf Servisler</h2>
       <ul>
         <li>
-          <strong>Google Firebase (Authentication, Cloud Firestore, Realtime Database, App Check):</strong>
+          <strong>Google Firebase (Authentication, Cloud Firestore, Realtime Database, App Check ve v1.1.3'te Analytics):</strong>
           İsteğe bağlı hesap girişi, 1v1 çevrim içi oda/eşleşme senkronizasyonu (<code>rooms</code>,
           <code>matchmaking</code>), liderlik tablosu (<code>leaderboard</code>), bulut profil yedeği
           (<code>users</code>, <code>publicProfiles</code>, <code>usernames</code>) ve bot/kötüye
           kullanım koruması (Google Play Integrity destekli Firebase App Check) için kullanılır.
+          v1.1.3 sürümünde temel kullanım istatistikleri için aktif olan Firebase Analytics JS SDK,
+          v1.1.4 sürümünde devre dışı bırakılmıştır.
           (<a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google Gizlilik Politikası</a>)
         </li>
         <li>
@@ -187,7 +194,7 @@
         Çevrimdışı bot maçlarının hızlı çalışması ve kullanıcı tercihlerinizin (ses, titreşim, tema)
         hatırlanması için cihazınızda <code>localStorage</code> kullanılır.
       </p>
-      <p>Android kapalı test sürümü (v1.1.0) yalnızca aşağıdaki asgari izinleri kullanır:</p>
+      <p>Android kapalı test sürümü (v1.1.4) yalnızca aşağıdaki asgari izinleri kullanır:</p>
       <ul>
         <li><code>android.permission.INTERNET</code> — Çevrim içi maçlar, sunucu doğrulaması ve liderlik tablosu için.</li>
         <li><code>android.permission.VIBRATE</code> — Oyun içi dokunsal geri bildirim (titreşim) için; Ayarlar'dan kapatılabilir.</li>
