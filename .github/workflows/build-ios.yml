@@ -14,11 +14,19 @@ on:
         description: "Upload signed IPA to TestFlight via App Store Connect API Key"
         type: boolean
         default: false
+      macos_runner:
+        description: "GitHub macOS runner image (all include Xcode 26+ / iOS 26 SDK)"
+        type: choice
+        default: macos-15-intel
+        options:
+          - macos-15-intel
+          - macos-15
+          - macos-26
 
 jobs:
   build-and-test-ios:
     name: Unsigned iOS Build & Simulator XCTest (iOS 26 SDK)
-    runs-on: macos-15
+    runs-on: ${{ inputs.macos_runner || 'macos-15-intel' }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -129,7 +137,7 @@ jobs:
     name: Signed Release IPA & TestFlight Export
     needs: build-and-test-ios
     if: github.event_name == 'workflow_dispatch' && inputs.build_signed_ipa == true
-    runs-on: macos-15
+    runs-on: ${{ inputs.macos_runner || 'macos-15-intel' }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
