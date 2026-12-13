@@ -17,16 +17,18 @@ on:
       macos_runner:
         description: "GitHub macOS runner image (all include Xcode 26+ / iOS 26 SDK)"
         type: choice
-        default: macos-15-intel
+        default: macos-latest
         options:
-          - macos-15-intel
-          - macos-15
+          - macos-latest
           - macos-26
+          - macos-15
+          - macos-26-intel
+          - macos-15-intel
 
 jobs:
   build-and-test-ios:
     name: Unsigned iOS Build & Simulator XCTest (iOS 26 SDK)
-    runs-on: ${{ inputs.macos_runner || 'macos-15-intel' }}
+    runs-on: ${{ inputs.macos_runner || 'macos-latest' }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -137,7 +139,7 @@ jobs:
     name: Signed Release IPA & TestFlight Export
     needs: build-and-test-ios
     if: github.event_name == 'workflow_dispatch' && inputs.build_signed_ipa == true
-    runs-on: ${{ inputs.macos_runner || 'macos-15-intel' }}
+    runs-on: ${{ inputs.macos_runner || 'macos-latest' }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4

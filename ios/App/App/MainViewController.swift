@@ -1,7 +1,7 @@
 import UIKit
 import Capacitor
 
-class MainViewController: CAPBridgeViewController {
+open class MainViewController: CAPBridgeViewController {
 
     private static let stadiumGreen = UIColor(red: 13.0 / 255.0, green: 56.0 / 255.0, blue: 34.0 / 255.0, alpha: 1.0)
 
