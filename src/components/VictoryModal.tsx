@@ -42,6 +42,10 @@ import {
   pickFeaturedFootballer,
   shareOrDownloadStoryCard,
 } from '../utils/storyCardGenerator';
+import {
+  resolvePlatformShareUrl,
+  shareMatchText,
+} from '../services/nativeShareService';
 
 interface VictoryModalProps {
   player1: PlayerProfile;
@@ -151,15 +155,16 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
         player1.score
       );
       const outcome = await shareOrDownloadStoryCard({
-        playerName: player1.name,
+        playerName: p1Name,
         leagueName: userLeagueName,
         leagueIcon: userLeagueIcon,
         playerScore: player1.score,
         opponentScore: player2.score,
-        opponentName: player2.name,
+        opponentName: p2Name,
         speedLabel,
         movesLabel,
         featuredFootballer,
+        outcome: isDraw ? 'draw' : userLost ? 'loss' : 'win',
       });
       if (outcome === 'shared') {
         setStoryStatus('shared');
@@ -194,72 +199,46 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
     );
 
     const { url } = buildFriendChallengeUrl({
-      challengerName: player1.name,
+      challengerName: p1Name,
       challengerTimeSec: Math.max(5, totalElapsedSec || player1Stats.fastestAnswerSec || 22),
       playerIds: matchedPlayerIds,
     });
 
-    const msg = `⚔️ ${player1.name} sana 3-2-1 Futbol Meydan Okuması gönderdi!\nAynı 5 futbolcuyu benim süremden hızlı bulabilir misin?\n${url}`;
-
-    if (typeof navigator !== 'undefined' && navigator.share) {
-      try {
-        await navigator.share({
-          title: '3-2-1 Futbol Meydan Okuma',
-          text: msg,
-          url,
-        });
-        return;
-      } catch {
-        // Fallback to clipboard
-      }
-    }
-
-    if (typeof navigator !== 'undefined' && navigator.clipboard) {
-      try {
-        await navigator.clipboard.writeText(url);
-        setChallengeCopied(true);
-        setTimeout(() => setChallengeCopied(false), 3000);
-      } catch {
-        // ignore
-      }
+    const msg = `⚔️ ${p1Name} sana 3-2-1 Futbol Meydan Okuması gönderdi!\nAynı futbolcuları benim süremden hızlı bulabilir misin?`;
+    const shareResult = await shareMatchText({
+      title: '3-2-1 Futbol Meydan Okuma',
+      text: msg,
+      url,
+    });
+    if (shareResult === 'copied') {
+      setChallengeCopied(true);
+      setTimeout(() => setChallengeCopied(false), 3000);
     }
   };
 
   const handleShare = async () => {
     const badgesText = p1Badges.map((b) => `${b.icon} ${b.title}: ${b.subtitle}`).join('\n');
-    const shareMessage = `⚽ 3-2-1 FOOTBALL CHALLENGE ⚽
+    const shareUrl = resolvePlatformShareUrl();
+    const shareMessage = `⚽ 3-2-1 FUTBOL : KAFA KAFAYA ⚽
 🏆 ${isDraw ? 'Dostluk Kazandı!' : `${getAvatarDisplayLabel(winner.avatar)} ${winner.name} kazandı!`}
-Skor: ${player1.name} (${player1.score}) - ${player2.name} (${player2.score})
+Skor: ${p1Name} (${player1.score}) - ${p2Name} (${player2.score})
 
-🎖️ Kazandığım Unvanlar:
-${badgesText || '🎖️ Usta Futbol Yarışmacısı'}
+🎖️ Maç Rozetleri:
+${badgesText || '🎖️ Futbol Bilgi Yarışmacısı'}
 
 ⏱️ En Hızlı Cevap: ${player1Stats.fastestAnswerSec ? `${player1Stats.fastestAnswerSec.toFixed(1)}s` : '-'}
 🔥 En Uzun Seri: ${player1Stats.maxStreak} Tur
 
 Ortak futbolcuları benden hızlı bulabilir misin? Meydan okuyorum! 🔥`;
 
-    if (typeof navigator !== 'undefined' && navigator.share) {
-      try {
-        await navigator.share({
-          title: '3-2-1 Football Challenge Maç Skorum',
-          text: shareMessage,
-          url: window.location.href,
-        });
-        return;
-      } catch {
-        // Fallback to clipboard if share was dismissed or unsupported
-      }
-    }
-
-    if (typeof navigator !== 'undefined' && navigator.clipboard) {
-      try {
-        await navigator.clipboard.writeText(shareMessage);
-        setIsCopied(true);
-        setTimeout(() => setIsCopied(false), 2500);
-      } catch {
-        // Fallback handled
-      }
+    const shareResult = await shareMatchText({
+      title: '3-2-1 Futbol Maç Skorum',
+      text: shareMessage,
+      url: shareUrl,
+    });
+    if (shareResult === 'copied') {
+      setIsCopied(true);
+      setTimeout(() => setIsCopied(false), 2500);
     }
   };
 
@@ -310,6 +289,9 @@ Ortak futbolcuları benden hızlı bulabilir misin? Meydan okuyorum! 🔥`;
   return (
     <div
       data-testid="victory-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="victory-modal-title"
       className="fixed inset-0 z-50 overflow-y-auto p-3 sm:p-4 bg-[#092316]/88 flex justify-center items-start sm:items-center animate-screen-fade"
     >
       <div className="relative w-full max-w-lg bg-gradient-to-b from-[#134A2D] via-[#124029] to-[#0F273E] border-2 border-[#E5B94F]/55 rounded-3xl p-4 sm:p-6 shadow-2xl text-center overflow-hidden my-4 sm:my-auto animate-screen-slide-up">
@@ -339,7 +321,7 @@ Ortak futbolcuları benden hızlı bulabilir misin? Meydan okuyorum! 🔥`;
 
         {isDraw ? (
           <div>
-            <h2 className="text-2xl sm:text-3xl font-black text-amber-300 tracking-tight">
+            <h2 id="victory-modal-title" className="text-2xl sm:text-3xl font-black text-amber-300 tracking-tight">
               DOSTLUK KAZANDI!
             </h2>
             <p className="text-xs sm:text-sm text-slate-300 mt-0.5">Nefes kesen maç berabere bitti!</p>
@@ -349,7 +331,7 @@ Ortak futbolcuları benden hızlı bulabilir misin? Meydan okuyorum! 🔥`;
             <span className="text-[11px] font-black tracking-widest text-amber-400 uppercase px-3 py-1 rounded-full bg-amber-400/10 border border-amber-400/30">
               MAÇIN ŞAMPİYONU
             </span>
-            <h2 className="text-2xl sm:text-3xl font-black text-white mt-1.5 tracking-tight flex items-center justify-center gap-2">
+            <h2 id="victory-modal-title" className="text-2xl sm:text-3xl font-black text-white mt-1.5 tracking-tight flex items-center justify-center gap-2">
               <PlayerAvatar
                 avatar={winner.avatar}
                 name={winner.name}
@@ -844,49 +826,53 @@ Ortak futbolcuları benden hızlı bulabilir misin? Meydan okuyorum! 🔥`;
           </>
         )}
 
-        {/* Share Score, Instagram Story Card & Friend Challenge Buttons */}
+        {/* Optional Share Score Card & Friend Challenge Buttons */}
         <div className="mt-4 space-y-2.5 mb-2.5">
-          {!isDraw && !userLost && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <button
-                type="button"
-                data-testid="victory-story-share-btn"
-                disabled={storyStatus === 'generating'}
-                onClick={handleShareStoryCard}
-                className="w-full flex items-center justify-center gap-2 py-3 px-3 rounded-xl bg-gradient-to-r from-fuchsia-600 via-pink-500 to-amber-400 hover:from-fuchsia-500 hover:via-pink-400 hover:to-amber-300 disabled:opacity-65 text-white font-black text-xs sm:text-sm transition transform active:scale-95 shadow-lg shadow-fuchsia-500/25 border border-pink-300/40 cursor-pointer"
-                aria-label="Instagram Hikayede Paylaş"
-              >
-                <span>
-                  {storyStatus === 'generating'
-                    ? '⏳ Hazırlanıyor...'
-                    : storyStatus === 'shared'
-                    ? '✓ Paylaşım Açıldı!'
-                    : storyStatus === 'downloaded'
-                    ? '✓ Story İndirildi!'
-                    : storyStatus === 'error'
-                    ? '⚠️ Tekrar Dene'
-                    : '📸 Hikayede Paylaş'}
-                </span>
-              </button>
+          <div className={`grid grid-cols-1 ${!isDraw && !userLost ? 'sm:grid-cols-2' : ''} gap-2.5`}>
+            <button
+              type="button"
+              data-testid="victory-story-share-btn"
+              disabled={storyStatus === 'generating'}
+              onClick={handleShareStoryCard}
+              className="w-full min-h-[44px] flex items-center justify-center gap-2 py-3 px-3 rounded-xl bg-gradient-to-r from-fuchsia-600 via-pink-500 to-amber-400 hover:from-fuchsia-500 hover:via-pink-400 hover:to-amber-300 disabled:opacity-65 text-white font-black text-xs sm:text-sm transition transform active:scale-95 shadow-lg shadow-fuchsia-500/25 border border-pink-300/40 cursor-pointer"
+              aria-label="Maç Skor Kartını Paylaş"
+            >
+              <span>
+                {storyStatus === 'generating'
+                  ? '⏳ Kart Hazırlanıyor...'
+                  : storyStatus === 'shared'
+                  ? '✓ Paylaşım Açıldı!'
+                  : storyStatus === 'downloaded'
+                  ? '✓ Kart Kaydedildi!'
+                  : storyStatus === 'error'
+                  ? '⚠️ Tekrar Dene'
+                  : !isDraw && !userLost
+                  ? '📸 Galibiyet Kartını Paylaş'
+                  : '📸 Skor Kartını Paylaş'}
+              </span>
+            </button>
 
+            {!isDraw && !userLost && (
               <button
                 type="button"
                 data-testid="victory-friend-challenge-btn"
                 onClick={handleChallengeFriend}
-                className="w-full flex items-center justify-center gap-2 py-3 px-3 rounded-xl bg-gradient-to-r from-cyan-500 via-sky-500 to-indigo-500 hover:from-cyan-400 hover:to-indigo-400 text-white font-black text-xs sm:text-sm transition transform active:scale-95 shadow-lg shadow-cyan-500/25 border border-cyan-300/40 cursor-pointer"
+                className="w-full min-h-[44px] flex items-center justify-center gap-2 py-3 px-3 rounded-xl bg-gradient-to-r from-cyan-500 via-sky-500 to-indigo-500 hover:from-cyan-400 hover:to-indigo-400 text-white font-black text-xs sm:text-sm transition transform active:scale-95 shadow-lg shadow-cyan-500/25 border border-cyan-300/40 cursor-pointer"
                 aria-label="Arkadaşına Meydan Oku"
               >
-                <Swords className="w-4 h-4 shrink-0" />
+                <Swords className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>
                   {challengeCopied ? '✓ Link Kopyalandı!' : '⚔️ Arkadaşına Meydan Oku'}
                 </span>
               </button>
-            </div>
-          )}
+            )}
+          </div>
 
           <button
+            type="button"
+            data-testid="victory-text-share-btn"
             onClick={handleShare}
-            className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-gradient-to-r from-amber-400 via-amber-300 to-yellow-400 hover:from-amber-300 hover:to-yellow-300 text-slate-950 font-black text-sm transition transform active:scale-95 shadow-lg shadow-amber-400/20 cursor-pointer"
+            className="w-full min-h-[44px] flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-gradient-to-r from-amber-400 via-amber-300 to-yellow-400 hover:from-amber-300 hover:to-yellow-300 text-slate-950 font-black text-sm transition transform active:scale-95 shadow-lg shadow-amber-400/20 cursor-pointer"
             aria-label="Skoru ve Başarıları Paylaş"
           >
             {isCopied ? (

@@ -14,6 +14,8 @@ import {
   Mail,
   MailCheck,
   LogIn,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import { CLUBS } from '../game/database';
 import { PlayerProfile, UserProgression } from '../game/types';
@@ -114,6 +116,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [emailAuthAction, setEmailAuthAction] = useState<'login' | 'register'>('login');
   const [emailInput, setEmailInput] = useState('');
   const [passwordInput, setPasswordInput] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [emailAuthBusy, setEmailAuthBusy] = useState(false);
   const [emailAuthFeedback, setEmailAuthFeedback] = useState<{
     type: 'ok' | 'err' | 'info';
@@ -689,6 +692,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   return (
     <div
       data-testid="auth-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="auth-modal-title"
       className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-[#092316]/88 overflow-y-auto animate-screen-fade"
     >
       <div className="relative w-full max-w-md bg-[#124029] border-2 border-[#E5B94F]/45 rounded-3xl p-5 pb-6 sm:p-6 shadow-2xl text-left my-auto max-h-[92dvh] overflow-y-auto animate-screen-slide-up">
@@ -716,14 +722,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           <span className="text-[11px] font-black tracking-widest text-[#E5B94F] uppercase px-3 py-0.5 rounded-full bg-[#0F273E] border border-[#4ADE80]/55">
             {isEditingExisting ? 'PROFİLİ DÜZENLE' : 'YENİ OYUNCU PROFİLİ'}
           </span>
-          <h2 className="font-display font-extrabold text-2xl sm:text-3xl text-[#FFFFFF] mt-1.5 tracking-wide uppercase">
+          <h2
+            id="auth-modal-title"
+            className="font-display font-extrabold text-2xl sm:text-3xl text-[#FFFFFF] mt-1.5 tracking-wide uppercase"
+          >
             {modalMode === 'profile'
               ? isEditingExisting
                 ? 'Profilini Güncelle'
                 : 'Oyuncu Hesabı Oluştur'
               : 'Hesap Bağla & Giriş Yap'}
           </h2>
-          <p className="text-xs text-[#A8B3C2] mt-0.5">
+          <p className="text-xs text-[#D7E6DC] mt-0.5">
             {modalMode === 'profile'
               ? isEditingExisting
                 ? 'Simgeyi veya kulübünü değiştirebilir ya da kullanıcı adını güncelleyebilirsin.'
@@ -810,33 +819,39 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               </div>
             )}
 
-            <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-950 border border-slate-800">
+            <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-950 border border-slate-800" role="tablist" aria-label="E-posta işlem türü">
               <button
                 type="button"
+                role="tab"
+                aria-selected={emailAuthAction === 'login'}
                 data-testid="auth-email-tab-login"
                 onClick={() => {
                   setEmailAuthAction('login');
+                  setShowPassword(false);
                   setEmailAuthFeedback(null);
                 }}
-                className={`py-2 rounded-lg text-xs font-black cursor-pointer transition ${
+                className={`min-h-[40px] py-2 rounded-lg text-xs font-black cursor-pointer transition ${
                   emailAuthAction === 'login'
                     ? 'bg-emerald-500 text-slate-950'
-                    : 'text-slate-400 hover:text-white'
+                    : 'text-slate-300 hover:text-white'
                 }`}
               >
                 Giriş Yap
               </button>
               <button
                 type="button"
+                role="tab"
+                aria-selected={emailAuthAction === 'register'}
                 data-testid="auth-email-tab-register"
                 onClick={() => {
                   setEmailAuthAction('register');
+                  setShowPassword(false);
                   setEmailAuthFeedback(null);
                 }}
-                className={`py-2 rounded-lg text-xs font-black cursor-pointer transition ${
+                className={`min-h-[40px] py-2 rounded-lg text-xs font-black cursor-pointer transition ${
                   emailAuthAction === 'register'
                     ? 'bg-emerald-500 text-slate-950'
-                    : 'text-slate-400 hover:text-white'
+                    : 'text-slate-300 hover:text-white'
                 }`}
               >
                 Kayıt Ol
@@ -846,6 +861,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             {emailAuthFeedback && (
               <div
                 data-testid="auth-email-feedback"
+                role={emailAuthFeedback.type === 'err' ? 'alert' : 'status'}
+                aria-live={emailAuthFeedback.type === 'err' ? 'assertive' : 'polite'}
                 className={`px-3 py-2.5 rounded-xl border text-xs font-bold flex items-start gap-2 ${
                   emailAuthFeedback.type === 'ok'
                     ? 'bg-emerald-950/80 border-emerald-400/50 text-emerald-300'
@@ -855,9 +872,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 }`}
               >
                 {emailAuthFeedback.type === 'err' ? (
-                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
                 ) : (
-                  <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+                  <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
                 )}
                 <span>{emailAuthFeedback.text}</span>
               </div>
@@ -865,33 +882,68 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
             <form onSubmit={handleEmailAuthSubmit} className="space-y-3">
               <div>
-                <label className="block text-[11px] font-black uppercase tracking-wider text-slate-300 mb-1">
+                <label
+                  htmlFor="auth-email-input"
+                  className="block text-[11px] font-black uppercase tracking-wider text-slate-200 mb-1"
+                >
                   E-posta Adresi
                 </label>
                 <input
+                  id="auth-email-input"
+                  name="email"
                   type="email"
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  enterKeyHint="next"
                   data-testid="auth-email-input"
                   value={emailInput}
                   onChange={(e) => setEmailInput(e.target.value)}
                   placeholder="oyuncu@ornek.com"
                   required
-                  className="w-full bg-slate-950 text-white font-semibold px-3.5 py-2.5 rounded-xl border border-slate-700 focus:border-emerald-400 outline-none text-sm"
+                  className="w-full min-h-[44px] bg-slate-950 text-white font-semibold px-3.5 py-2.5 rounded-xl border border-slate-700 focus:border-emerald-400 outline-none text-sm"
                 />
               </div>
 
               <div>
-                <label className="block text-[11px] font-black uppercase tracking-wider text-slate-300 mb-1">
+                <label
+                  htmlFor="auth-password-input"
+                  className="block text-[11px] font-black uppercase tracking-wider text-slate-200 mb-1"
+                >
                   Şifre (En az 6 karakter)
                 </label>
-                <input
-                  type="password"
-                  data-testid="auth-password-input"
-                  value={passwordInput}
-                  onChange={(e) => setPasswordInput(e.target.value)}
-                  placeholder="••••••"
-                  required
-                  className="w-full bg-slate-950 text-white font-semibold px-3.5 py-2.5 rounded-xl border border-slate-700 focus:border-emerald-400 outline-none text-sm"
-                />
+                <div className="relative flex items-center">
+                  <input
+                    id="auth-password-input"
+                    name="password"
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete={emailAuthAction === 'register' ? 'new-password' : 'current-password'}
+                    minLength={6}
+                    enterKeyHint="done"
+                    data-testid="auth-password-input"
+                    value={passwordInput}
+                    onChange={(e) => setPasswordInput(e.target.value)}
+                    placeholder="••••••"
+                    required
+                    className="w-full min-h-[44px] bg-slate-950 text-white font-semibold pl-3.5 pr-12 py-2.5 rounded-xl border border-slate-700 focus:border-emerald-400 outline-none text-sm"
+                  />
+                  <button
+                    type="button"
+                    data-testid="auth-password-toggle"
+                    aria-pressed={showPassword}
+                    aria-controls="auth-password-input"
+                    aria-label={showPassword ? 'Şifreyi gizle' : 'Şifreyi göster'}
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    className="absolute right-0.5 top-1/2 -translate-y-1/2 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-slate-300 hover:text-white cursor-pointer transition"
+                  >
+                    {showPassword ? (
+                      <EyeOff className="w-4 h-4" aria-hidden="true" />
+                    ) : (
+                      <Eye className="w-4 h-4" aria-hidden="true" />
+                    )}
+                  </button>
+                </div>
               </div>
 
               <button

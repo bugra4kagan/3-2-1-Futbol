@@ -9,6 +9,8 @@ open class MainViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(AppleAuthPlugin())
         bridge?.registerPluginInstance(GoogleAuthPlugin())
         bridge?.registerPluginInstance(AppCheckPlugin())
+        bridge?.registerPluginInstance(StoreReviewPlugin())
+        bridge?.registerPluginInstance(NativeSharePlugin())
     }
 
     override open func viewDidLoad() {

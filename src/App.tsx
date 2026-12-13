@@ -2684,6 +2684,11 @@ trackGameEvent('match_complete', {
         return;
       }
       if (showOnboardingModal) {
+        try {
+          localStorage.setItem(ONBOARDING_STORAGE_KEY, 'true');
+        } catch {
+          // ignore
+        }
         setShowOnboardingModal(false);
         return;
       }

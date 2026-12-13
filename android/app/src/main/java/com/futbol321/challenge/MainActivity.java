@@ -17,6 +17,8 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(PlayBillingPlugin.class);
         registerPlugin(PlayIntegrityPlugin.class);
         registerPlugin(GoogleAuthPlugin.class);
+        registerPlugin(StoreReviewPlugin.class);
+        registerPlugin(NativeSharePlugin.class);
         super.onCreate(savedInstanceState);
 
         getWindow().setBackgroundDrawable(new ColorDrawable(STADIUM_GREEN_BG));

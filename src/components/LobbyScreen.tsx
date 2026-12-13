@@ -159,8 +159,9 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = React.memo(({
               <button
                 type="button"
                 data-testid="header-sound-toggle-btn"
+                aria-pressed={!isMuted}
                 onClick={onToggleMute}
-                className="min-w-[32px] min-h-[32px] min-[360px]:min-w-[34px] min-[360px]:min-h-[34px] sm:min-w-[38px] sm:min-h-[38px] p-1 sm:p-2 rounded-xl bg-[#0F273E] hover:bg-[#173857] border border-[#F5F3EB]/20 text-[#FFFFFF] transition active:scale-95 flex items-center justify-center cursor-pointer touch-manipulation text-xs sm:text-sm leading-none shrink-0"
+                className="min-w-[38px] min-h-[38px] sm:min-w-[44px] sm:min-h-[44px] p-1.5 sm:p-2 rounded-xl bg-[#0F273E] hover:bg-[#173857] border border-[#F5F3EB]/20 text-[#FFFFFF] transition active:scale-95 flex items-center justify-center cursor-pointer touch-manipulation text-xs sm:text-sm leading-none shrink-0"
                 title={isMuted ? 'Sesi Aç' : 'Sesi Kapat'}
                 aria-label={isMuted ? 'Sesi Aç' : 'Sesi Kapat'}
               >
@@ -173,11 +174,11 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = React.memo(({
                 type="button"
                 data-testid="header-settings-btn"
                 onClick={onOpenSettings}
-                className="min-w-[32px] min-h-[32px] min-[360px]:min-w-[34px] min-[360px]:min-h-[34px] sm:min-w-[38px] sm:min-h-[38px] p-1 sm:p-2 rounded-xl bg-[#0F273E] hover:bg-[#173857] border border-[#F5F3EB]/20 text-[#E5B94F] transition active:scale-95 flex items-center justify-center cursor-pointer touch-manipulation shrink-0"
+                className="min-w-[38px] min-h-[38px] sm:min-w-[44px] sm:min-h-[44px] p-1.5 sm:p-2 rounded-xl bg-[#0F273E] hover:bg-[#173857] border border-[#F5F3EB]/20 text-[#E5B94F] transition active:scale-95 flex items-center justify-center cursor-pointer touch-manipulation shrink-0"
                 title={t('settings')}
                 aria-label={t('settings')}
               >
-                <Settings className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                <Settings className="w-4 h-4" aria-hidden="true" />
               </button>
             )}
 
@@ -186,11 +187,11 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = React.memo(({
                 type="button"
                 data-testid="header-exit-btn"
                 onClick={onExitApp}
-                className="min-w-[32px] min-h-[32px] min-[360px]:min-w-[34px] min-[360px]:min-h-[34px] sm:min-w-[38px] sm:min-h-[38px] p-1 sm:p-2 rounded-xl bg-[#0F273E] hover:bg-[#C93B32]/25 border border-[#F5F3EB]/20 hover:border-[#C93B32] text-[#C4D6CA] hover:text-[#FCA5A5] transition active:scale-95 flex items-center justify-center cursor-pointer touch-manipulation shrink-0"
+                className="min-w-[38px] min-h-[38px] sm:min-w-[44px] sm:min-h-[44px] p-1.5 sm:p-2 rounded-xl bg-[#0F273E] hover:bg-[#C93B32]/25 border border-[#F5F3EB]/20 hover:border-[#C93B32] text-[#D7E6DC] hover:text-[#FCA5A5] transition active:scale-95 flex items-center justify-center cursor-pointer touch-manipulation shrink-0"
                 title="Oyundan Çıkış"
                 aria-label="Oyundan Çıkış"
               >
-                <LogOut className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                <LogOut className="w-4 h-4" aria-hidden="true" />
               </button>
             )}
           </div>
@@ -295,10 +296,12 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = React.memo(({
             {!isNetworkOnline && (
               <div
                 data-testid="offline-status-banner"
+                role="status"
+                aria-live="polite"
                 className="w-full p-3 rounded-2xl bg-[#16212E] border border-[#F97316]/60 text-[#F5F3EB] text-xs font-semibold flex items-center gap-2.5 text-left"
               >
-                <WifiOff className="w-4 h-4 text-[#F97316] shrink-0" />
-                <span className="leading-snug text-[#A8B3C2]">
+                <WifiOff className="w-4 h-4 text-[#F97316] shrink-0" aria-hidden="true" />
+                <span className="leading-snug text-[#D7E6DC]">
                   <strong className="text-[#FFFFFF]">Çevrimdışı Mod:</strong> Tek Oyunculu mod internet olmadan sorunsuz çalışır. 1v1 Çevrimiçi Maç için internet gerekir.
                 </span>
               </div>
@@ -308,19 +311,22 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = React.memo(({
             {onlineError && (
               <div
                 data-testid="online-error-banner"
+                role="alert"
+                aria-live="assertive"
                 className="w-full p-3 rounded-2xl bg-[#DC2626]/15 border border-[#DC2626]/65 text-[#FFFFFF] text-xs font-semibold flex items-center justify-between gap-2 text-left"
               >
                 <div className="flex items-center gap-2 min-w-0">
-                  <AlertCircle className="w-4 h-4 text-[#DC2626] shrink-0" />
+                  <AlertCircle className="w-4 h-4 text-[#DC2626] shrink-0" aria-hidden="true" />
                   <span className="leading-snug">{onlineError}</span>
                 </div>
                 {onClearOnlineError && (
                   <button
+                    type="button"
                     onClick={onClearOnlineError}
-                    className="p-1 rounded-lg hover:bg-[#DC2626]/30 text-[#FFFFFF] shrink-0 cursor-pointer"
+                    className="min-w-[36px] min-h-[36px] p-1 rounded-lg hover:bg-[#DC2626]/30 text-[#FFFFFF] shrink-0 flex items-center justify-center cursor-pointer"
                     aria-label="Hata mesajını kapat"
                   >
-                    <X className="w-4 h-4" />
+                    <X className="w-4 h-4" aria-hidden="true" />
                   </button>
                 )}
               </div>
@@ -415,10 +421,18 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = React.memo(({
 
       {/* Private Room Modal (Stadium Navy + Green Theme) */}
       {showRoomModal && typeof document !== 'undefined' && createPortal(
-        <div className="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-[#092316]/88 animate-in fade-in duration-150">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="private-room-modal-title"
+          className="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-[#092316]/88 animate-in fade-in duration-150"
+        >
           <div className="w-full max-w-sm bg-[#102940] border-2 border-[#3B82F6]/65 rounded-3xl p-5 sm:p-6 text-center shadow-2xl max-h-[90dvh] overflow-y-auto">
-            <h3 className="font-display font-extrabold text-2xl text-[#FFFFFF] flex items-center justify-center gap-2 mb-4 uppercase">
-              <KeyRound className="w-5 h-5 text-[#60A5FA]" />
+            <h3
+              id="private-room-modal-title"
+              className="font-display font-extrabold text-2xl text-[#FFFFFF] flex items-center justify-center gap-2 mb-4 uppercase"
+            >
+              <KeyRound className="w-5 h-5 text-[#60A5FA]" aria-hidden="true" />
               <span>Arkadaşla Oda</span>
             </h3>
 
@@ -553,10 +567,16 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = React.memo(({
       {showAbandonMatchConfirm && typeof document !== 'undefined' && createPortal(
         <div
           data-testid="abandon-match-confirm-modal"
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="abandon-match-modal-title"
           className="fixed inset-0 z-[90] flex items-center justify-center p-4 bg-[#092316]/90 animate-in fade-in duration-150"
         >
           <div className="w-full max-w-sm bg-[#102940] border-2 border-[#C93B32]/75 rounded-3xl p-5 text-center shadow-2xl space-y-3">
-            <h3 className="font-display font-extrabold text-xl text-[#FFFFFF] uppercase">
+            <h3
+              id="abandon-match-modal-title"
+              className="font-display font-extrabold text-xl text-[#FFFFFF] uppercase"
+            >
               Maçtan Ayrılmak İstiyor Musun?
             </h3>
             <p className="text-xs text-[#D7E6DC] leading-relaxed">

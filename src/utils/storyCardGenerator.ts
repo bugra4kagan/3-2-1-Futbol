@@ -1,4 +1,11 @@
 import { MatchPlayerStats, MatchRoundHighlight } from '../game/types';
+import {
+  ShareOutcome,
+  resolvePlatformShareUrl,
+  sanitizeShareText,
+  shareMatchImageCard,
+} from '../services/nativeShareService';
+import { sanitizePublicDisplayName } from '../game/usernameFilter';
 
 export interface StoryCardData {
   playerName: string;
@@ -10,6 +17,7 @@ export interface StoryCardData {
   speedLabel: string;
   movesLabel: string;
   featuredFootballer: string;
+  outcome?: 'win' | 'draw' | 'loss';
 }
 
 export function pickFeaturedFootballer(
@@ -110,6 +118,33 @@ function fitFontText(
   return minSize;
 }
 
+async function loadOfficialGameLogo(): Promise<HTMLImageElement | null> {
+  if (typeof Image === 'undefined') return null;
+  const candidates = ['./icons/icon-512-maskable.png', './icons/icon-512.png', '/icons/icon-512-maskable.png'];
+  for (const src of candidates) {
+    try {
+      const img = await new Promise<HTMLImageElement | null>((resolve) => {
+        const el = new Image();
+        el.crossOrigin = 'anonymous';
+        const timeout = setTimeout(() => resolve(null), 1500);
+        el.onload = () => {
+          clearTimeout(timeout);
+          resolve(el);
+        };
+        el.onerror = () => {
+          clearTimeout(timeout);
+          resolve(null);
+        };
+        el.src = src;
+      });
+      if (img && img.naturalWidth > 0) return img;
+    } catch {
+      // try next candidate
+    }
+  }
+  return null;
+}
+
 export async function generateInstagramStoryCardBlob(
   data: StoryCardData
 ): Promise<Blob> {
@@ -123,6 +158,15 @@ export async function generateInstagramStoryCardBlob(
   if (!ctx) {
     throw new Error('Canvas 2D bağlamı oluşturulamadı.');
   }
+
+  const outcome =
+    data.outcome ??
+    (data.playerScore > data.opponentScore
+      ? 'win'
+      : data.playerScore === data.opponentScore
+      ? 'draw'
+      : 'loss');
+  const logoImage = await loadOfficialGameLogo();
 
   // 1. Stadyum Gece Arka Planı (9:16 Dikey)
   const bgGrad = ctx.createLinearGradient(0, 0, width, height);
@@ -160,23 +204,33 @@ export async function generateInstagramStoryCardBlob(
   ctx.stroke();
   ctx.restore();
 
-  // 2. Üst Logo & "3-2-1 FUTBOL" Başlığı
+  // 2. Üst Resmi Oyun Logosu & "3-2-1 FUTBOL" Başlığı
   ctx.save();
-  const logoBadgeGrad = ctx.createLinearGradient(width / 2 - 72, 120, width / 2 + 72, 264);
-  logoBadgeGrad.addColorStop(0, '#fbbf24');
-  logoBadgeGrad.addColorStop(1, '#f59e0b');
-  drawRoundedRect(ctx, width / 2 - 72, 124, 144, 144, 38);
-  ctx.fillStyle = logoBadgeGrad;
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
-  ctx.lineWidth = 4;
-  ctx.stroke();
-
-  ctx.fillStyle = '#020617';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.font = '900 54px "Inter", "Segoe UI", system-ui, sans-serif';
-  ctx.fillText('321', width / 2, 198);
+  drawRoundedRect(ctx, width / 2 - 80, 118, 160, 160, 38);
+  if (logoImage) {
+    ctx.save();
+    ctx.clip();
+    ctx.drawImage(logoImage, width / 2 - 80, 118, 160, 160);
+    ctx.restore();
+    drawRoundedRect(ctx, width / 2 - 80, 118, 160, 160, 38);
+    ctx.strokeStyle = 'rgba(229, 185, 79, 0.85)';
+    ctx.lineWidth = 5;
+    ctx.stroke();
+  } else {
+    const logoBadgeGrad = ctx.createLinearGradient(width / 2 - 80, 118, width / 2 + 80, 278);
+    logoBadgeGrad.addColorStop(0, '#fbbf24');
+    logoBadgeGrad.addColorStop(1, '#f59e0b');
+    ctx.fillStyle = logoBadgeGrad;
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+    ctx.fillStyle = '#020617';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '900 54px "Inter", "Segoe UI", system-ui, sans-serif';
+    ctx.fillText('321', width / 2, 198);
+  }
   ctx.restore();
 
   ctx.textAlign = 'center';
@@ -189,18 +243,34 @@ export async function generateInstagramStoryCardBlob(
   ctx.font = '900 84px "Inter", "Segoe UI", system-ui, sans-serif';
   ctx.fillText('3-2-1 FUTBOL', width / 2, 370);
 
-  // ZAFER KARTI Rozeti
-  drawRoundedRect(ctx, width / 2 - 220, 405, 440, 62, 31);
-  ctx.fillStyle = 'rgba(16, 185, 129, 0.22)';
+  // Sonuç Rozeti (Galibiyet / Beraberlik / Maç Özeti)
+  const badgeTitle =
+    outcome === 'win'
+      ? '🏆 GALİBİYET SKOR KARTI'
+      : outcome === 'draw'
+      ? '🤝 BERABERLİK SKOR KARTI'
+      : '⚽ MAÇ SKOR KARTI';
+  drawRoundedRect(ctx, width / 2 - 245, 405, 490, 62, 31);
+  ctx.fillStyle =
+    outcome === 'win'
+      ? 'rgba(16, 185, 129, 0.24)'
+      : outcome === 'draw'
+      ? 'rgba(251, 191, 36, 0.2)'
+      : 'rgba(56, 189, 248, 0.2)';
   ctx.fill();
-  ctx.strokeStyle = 'rgba(52, 211, 153, 0.65)';
+  ctx.strokeStyle =
+    outcome === 'win'
+      ? 'rgba(52, 211, 153, 0.7)'
+      : outcome === 'draw'
+      ? 'rgba(251, 191, 36, 0.7)'
+      : 'rgba(125, 211, 252, 0.7)';
   ctx.lineWidth = 3;
   ctx.stroke();
-  ctx.fillStyle = '#6ee7b7';
+  ctx.fillStyle = outcome === 'win' ? '#6ee7b7' : outcome === 'draw' ? '#fde68a' : '#bae6fd';
   ctx.font = '900 28px "Inter", "Segoe UI", system-ui, sans-serif';
-  ctx.fillText('🏆 GALİBİYET SKOR KARTI', width / 2, 446);
+  ctx.fillText(badgeTitle, width / 2, 446);
 
-  // 3. Oyuncu Kullanıcı Adı & Aktif Lig Kartı
+  // 3. Oyuncu Kullanıcı Adı & Aktif Lig Kartı (Kişisel hesap bilgisi içermez)
   drawRoundedRect(ctx, 100, 520, width - 200, 220, 38);
   ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
   ctx.fill();
@@ -210,9 +280,10 @@ export async function generateInstagramStoryCardBlob(
 
   ctx.fillStyle = '#94a3b8';
   ctx.font = '800 26px "Inter", "Segoe UI", system-ui, sans-serif';
-  ctx.fillText('ŞAMPİYON OYUNCU', width / 2, 578);
+  ctx.fillText(outcome === 'win' ? 'MAÇIN GALİBİ' : 'OYUNCU', width / 2, 578);
 
-  const safePlayerName = data.playerName.trim() || 'Futbol Sever';
+  const safePlayerName = sanitizeShareText(sanitizePublicDisplayName(data.playerName || 'Futbol Sever'));
+  const safeOpponentName = sanitizeShareText(sanitizePublicDisplayName(data.opponentName || 'Rakip'));
   fitFontText(ctx, safePlayerName, width - 270, 62, 34, '900');
   ctx.fillStyle = '#ffffff';
   ctx.fillText(safePlayerName, width / 2, 650);
@@ -245,7 +316,7 @@ export async function generateInstagramStoryCardBlob(
   ctx.font = '900 132px "Inter", "Segoe UI", system-ui, sans-serif';
   ctx.fillText(`${data.playerScore}  -  ${data.opponentScore}`, width / 2, 932);
 
-  const vsText = `${safePlayerName}  vs  ${data.opponentName}`;
+  const vsText = `${safePlayerName}  vs  ${safeOpponentName}`;
   fitFontText(ctx, vsText, width - 280, 30, 20, '700');
   ctx.fillStyle = '#cbd5e1';
   ctx.fillText(vsText, width / 2, 1002);
@@ -335,42 +406,30 @@ export async function generateInstagramStoryCardBlob(
 
 export async function shareOrDownloadStoryCard(
   data: StoryCardData
-): Promise<'shared' | 'downloaded' | 'cancelled'> {
+): Promise<ShareOutcome> {
   const blob = await generateInstagramStoryCardBlob(data);
   const fileName = '321-futbol-skor-karti.png';
-  const file = new File([blob], fileName, { type: 'image/png' });
+  const shareUrl = resolvePlatformShareUrl();
+  const safePlayerName = sanitizeShareText(sanitizePublicDisplayName(data.playerName || 'Futbol Sever'));
+  const outcome =
+    data.outcome ??
+    (data.playerScore > data.opponentScore
+      ? 'win'
+      : data.playerScore === data.opponentScore
+      ? 'draw'
+      : 'loss');
+  const outcomeSummary =
+    outcome === 'win'
+      ? `🏆 ${safePlayerName} maçı ${data.playerScore}-${data.opponentScore} kazandı!`
+      : outcome === 'draw'
+      ? `🤝 ${safePlayerName} maçı ${data.playerScore}-${data.opponentScore} berabere bitirdi!`
+      : `⚽ ${safePlayerName} maç skoru: ${data.playerScore}-${data.opponentScore}`;
 
-  const nav = typeof navigator !== 'undefined' ? navigator : undefined;
-  const canNativeShareFiles = Boolean(
-    nav &&
-      typeof nav.share === 'function' &&
-      typeof nav.canShare === 'function' &&
-      nav.canShare({ files: [file] })
-  );
-
-  if (canNativeShareFiles && nav) {
-    try {
-      await nav.share({
-        title: '3-2-1 Futbol Skor Kartı',
-        text: `${data.playerName} (${data.leagueName}) • @321futbol • Beni geçebilir misin?`,
-        files: [file],
-      });
-      return 'shared';
-    } catch (err) {
-      if (err instanceof DOMException && err.name === 'AbortError') {
-        return 'cancelled';
-      }
-      // Paylaşım başarısız olursa otomatik PNG indirmeye düş
-    }
-  }
-
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = fileName;
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  setTimeout(() => URL.revokeObjectURL(url), 1500);
-  return 'downloaded';
+  return shareMatchImageCard({
+    blob,
+    fileName,
+    title: '3-2-1 Futbol Skor Kartı',
+    text: `${outcomeSummary}\n${data.leagueIcon} ${data.leagueName} • 3-2-1 Futbol : Kafa Kafaya — Beni geçebilir misin?`,
+    url: shareUrl,
+  });
 }

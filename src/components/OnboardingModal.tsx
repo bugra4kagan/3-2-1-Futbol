@@ -43,6 +43,22 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
     }
   }, [isOpen]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        try {
+          localStorage.setItem(ONBOARDING_STORAGE_KEY, 'true');
+        } catch {
+          // ignore
+        }
+        onComplete(clubId);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, clubId, onComplete]);
+
   const filteredClubs = useMemo(() => {
     const q = clubQuery.trim().toLocaleLowerCase('tr');
     if (!q) return ALL_CLUBS.slice(0, 18);
@@ -89,6 +105,9 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
   return (
     <div
       data-testid="onboarding-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={`onboarding-step-title-${step}`}
       className="fixed inset-0 z-[70] flex items-center justify-center p-3 sm:p-4 bg-slate-950/94 animate-screen-fade"
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
@@ -96,125 +115,135 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
       <div className="relative w-full max-w-md rounded-3xl bg-slate-900 border border-emerald-400/45 p-5 sm:p-6 shadow-2xl flex flex-col gap-4 max-h-[92dvh] overflow-y-auto">
         {/* Progress Dots + Skip */}
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5" role="group" aria-label="Eğitim adımları">
             {[0, 1, 2, 3].map((idx) => (
               <button
                 key={idx}
                 type="button"
-                aria-label={`${idx + 1} / 4`}
+                aria-label={`Adım ${idx + 1} / 4`}
+                aria-current={step === idx ? 'step' : undefined}
                 onClick={() => setStep(idx)}
-                className={`h-2 rounded-full transition-all cursor-pointer ${
-                  step === idx ? 'w-7 bg-emerald-400' : 'w-2 bg-slate-700 hover:bg-slate-600'
-                }`}
-              />
+                className="min-w-[28px] min-h-[28px] flex items-center justify-center cursor-pointer"
+              >
+                <span
+                  aria-hidden="true"
+                  className={`h-2 rounded-full transition-all block ${
+                    step === idx ? 'w-7 bg-emerald-400' : 'w-2 bg-slate-600 hover:bg-slate-500'
+                  }`}
+                />
+              </button>
             ))}
           </div>
           <button
             type="button"
             data-testid="onboarding-skip-btn"
             onClick={handleFinish}
-            className="text-xs font-black text-slate-300 hover:text-white px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 cursor-pointer"
+            className="min-h-[38px] text-xs font-black text-slate-200 hover:text-white px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 cursor-pointer"
           >
             {t('tutorialSkip')}
           </button>
         </div>
 
-        {/* Step 1: 4 Football Mini-Games */}
+        {/* Step 1: 4 Football Mini-Games & Player Guessing */}
         {step === 0 && (
           <div data-testid="onboarding-step-0" className="text-center space-y-3.5 py-1">
             <div className="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-500 text-slate-950 flex items-center justify-center shadow-lg">
-              <Gamepad2 className="w-8 h-8 stroke-[2.4]" />
+              <Gamepad2 className="w-8 h-8 stroke-[2.4]" aria-hidden="true" />
             </div>
             <div>
               <span className="text-[11px] font-black uppercase tracking-widest text-emerald-400">
                 1 / 4
               </span>
-              <h2 className="text-xl sm:text-2xl font-black text-white mt-1">
+              <h2 id="onboarding-step-title-0" className="text-xl sm:text-2xl font-black text-white mt-1">
                 {t('tutorialStep1Title')}
               </h2>
-              <p className="text-xs sm:text-sm text-slate-300 mt-2 leading-relaxed">
+              <p className="text-xs sm:text-sm text-slate-200 mt-2 leading-relaxed">
                 {t('tutorialStep1Desc')}
               </p>
             </div>
             <div className="grid grid-cols-2 gap-2 text-left text-xs">
               <div className="p-2.5 rounded-2xl bg-slate-950 border border-emerald-500/35">
                 <span className="block font-black text-emerald-300">⚽ İki Kulüp</span>
-                <span className="text-[11px] text-slate-400">Ortak oyuncuyu ilk yaz!</span>
+                <span className="text-[11px] text-slate-300">İki kulübün ortak oyuncusunu yaz!</span>
               </div>
               <div className="p-2.5 rounded-2xl bg-slate-950 border border-purple-500/35">
                 <span className="block font-black text-purple-300">✖️⭕ Futbol XOX</span>
-                <span className="text-[11px] text-slate-400">3&apos;lü sırayı tamamla!</span>
+                <span className="text-[11px] text-slate-300">Kesişimi bil, 3&apos;lü sırayı kur!</span>
               </div>
               <div className="p-2.5 rounded-2xl bg-slate-950 border border-sky-500/35">
                 <span className="block font-black text-sky-300">📈 Kariyer Yolu</span>
-                <span className="text-[11px] text-slate-400">Kulüp geçmişinden bil!</span>
+                <span className="text-[11px] text-slate-300">Kulüp geçmişinden futbolcuyu bul!</span>
               </div>
               <div className="p-2.5 rounded-2xl bg-slate-950 border border-rose-500/35">
                 <span className="block font-black text-rose-300">🌍 Ülke + Kulüp</span>
-                <span className="text-[11px] text-slate-400">Doğru yıldızı eşleştir!</span>
+                <span className="text-[11px] text-slate-300">Bayrak ve kulübü eşleştir!</span>
               </div>
             </div>
+            <p className="text-[11px] text-emerald-200 bg-emerald-950/60 border border-emerald-500/35 rounded-xl px-3 py-2 font-semibold">
+              💡 İpucu: Futbolcu adını yazarken popüler önerilerden hızlıca dokunup gönderebilirsin.
+            </p>
           </div>
         )}
 
-        {/* Step 2: League Points & 20s Round Rule */}
+        {/* Step 2: Online Matchmaking, 20s Round, LP & Coin */}
         {step === 1 && (
           <div data-testid="onboarding-step-1" className="text-center space-y-3.5 py-1">
             <div className="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 text-slate-950 flex items-center justify-center shadow-lg">
-              <Timer className="w-8 h-8 stroke-[2.4]" />
+              <Timer className="w-8 h-8 stroke-[2.4]" aria-hidden="true" />
             </div>
             <div>
               <span className="text-[11px] font-black uppercase tracking-widest text-amber-400">
                 2 / 4
               </span>
-              <h2 className="text-xl sm:text-2xl font-black text-white mt-1">
+              <h2 id="onboarding-step-title-1" className="text-xl sm:text-2xl font-black text-white mt-1">
                 {t('tutorialStep2Title')}
               </h2>
-              <p className="text-xs sm:text-sm text-slate-300 mt-2 leading-relaxed">
+              <p className="text-xs sm:text-sm text-slate-200 mt-2 leading-relaxed">
                 {t('tutorialStep2Desc')}
               </p>
             </div>
-            <div className="grid grid-cols-2 gap-2 text-left text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-left text-xs">
               <div className="p-3 rounded-2xl bg-slate-950 border border-emerald-500/35">
                 <span className="inline-flex items-center gap-1 font-black text-emerald-300">
                   🏆 Lig Puanı (LP)
                 </span>
-                <span className="block text-slate-400 text-[11px] mt-1">
-                  Galibiyet +100 LP · Mağlubiyet -50 LP · Beraberlik 0 LP
+                <span className="block text-slate-300 text-[11px] mt-1 leading-snug">
+                  Galibiyet +100 LP · Mağlubiyet -50 LP · Beraberlik 0 LP (minimum 0 LP).
                 </span>
               </div>
               <div className="p-3 rounded-2xl bg-slate-950 border border-amber-500/35">
                 <span className="inline-flex items-center gap-1 font-black text-amber-300">
-                  <CoinIcon size="xs" /> 20 Sn &amp; Coin
+                  <CoinIcon size="xs" /> Coin &amp; 1v1 Online
                 </span>
-                <span className="block text-slate-400 text-[11px] mt-1">
-                  20 saniyede bil, Coin biriktir ve kozmetik mağazadan aç!
+                <span className="block text-slate-300 text-[11px] mt-1 leading-snug">
+                  Canlı 1v1 ve tek oyunculu maçlardan Coin kazan; profil çerçevesi ve ünvan aç!
                 </span>
               </div>
             </div>
           </div>
         )}
 
-        {/* Step 3: Friends & Profile */}
+        {/* Step 3: Friends, Private Room & Profile */}
         {step === 2 && (
           <div data-testid="onboarding-step-2" className="text-center space-y-3.5 py-1">
             <div className="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-br from-cyan-400 to-indigo-500 text-slate-950 flex items-center justify-center shadow-lg">
-              <Users className="w-8 h-8 stroke-[2.4]" />
+              <Users className="w-8 h-8 stroke-[2.4]" aria-hidden="true" />
             </div>
             <div>
               <span className="text-[11px] font-black uppercase tracking-widest text-cyan-400">
                 3 / 4
               </span>
-              <h2 className="text-xl sm:text-2xl font-black text-white mt-1">
+              <h2 id="onboarding-step-title-2" className="text-xl sm:text-2xl font-black text-white mt-1">
                 {t('tutorialStep3Title')}
               </h2>
-              <p className="text-xs sm:text-sm text-slate-300 mt-2 leading-relaxed">
+              <p className="text-xs sm:text-sm text-slate-200 mt-2 leading-relaxed">
                 {t('tutorialStep3Desc')}
               </p>
             </div>
-            <div className="p-3 rounded-2xl bg-slate-950 border border-slate-800 text-xs text-slate-200 text-left space-y-1.5">
-              <p className="font-bold">👥 Arkadaşlar — Arkadaş ekle, özel oda koduyla 1v1 kapış!</p>
-              <p className="font-bold">🏅 Profil &amp; İstatistik — Profil ikonu, ünvan, rozetler ve lig sıralamanı yönet!</p>
+            <div className="p-3 rounded-2xl bg-slate-950 border border-slate-800 text-xs text-slate-200 text-left space-y-2">
+              <p className="font-bold">🌐 1v1 Online Eşleşme — Android ve iOS oyuncularıyla aynı anda 3-2-1 sayımıyla kapış!</p>
+              <p className="font-bold">👥 Arkadaşlar — Arkadaş ekle, 6 haneli özel oda koduyla anında düello başlat!</p>
+              <p className="font-bold">🏅 Haftalık Lig &amp; Profil — Liglerde yüksel, profil ikonu, ünvan ve rozetlerini özelleştir!</p>
             </div>
           </div>
         )}
@@ -224,15 +253,15 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
           <div data-testid="onboarding-step-3" className="space-y-3 py-1">
             <div className="text-center">
               <div className="w-12 h-12 mx-auto rounded-2xl bg-gradient-to-br from-emerald-400 to-amber-400 text-slate-950 flex items-center justify-center shadow-lg mb-2">
-                <Trophy className="w-6 h-6 stroke-[2.4]" />
+                <Trophy className="w-6 h-6 stroke-[2.4]" aria-hidden="true" />
               </div>
               <span className="text-[11px] font-black uppercase tracking-widest text-emerald-400">
                 4 / 4
               </span>
-              <h2 className="text-lg sm:text-xl font-black text-white mt-0.5">
+              <h2 id="onboarding-step-title-3" className="text-lg sm:text-xl font-black text-white mt-0.5">
                 {t('tutorialStep4Title')}
               </h2>
-              <p className="text-xs text-slate-300 mt-1">
+              <p className="text-xs text-slate-200 mt-1">
                 {t('tutorialStep4Desc')}
               </p>
             </div>

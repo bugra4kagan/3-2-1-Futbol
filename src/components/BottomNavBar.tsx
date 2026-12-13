@@ -72,14 +72,15 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = React.memo(({
         <button
           type="button"
           data-testid="nav-tab-stats"
+          aria-current={activeTab === 'stats' ? 'page' : undefined}
           onClick={() => onSelectTab('stats')}
-          className={`min-w-0 flex flex-col items-center justify-center gap-0.5 py-1.5 px-0.5 rounded-xl transition cursor-pointer ${
+          className={`min-w-0 min-h-[44px] flex flex-col items-center justify-center gap-0.5 py-1.5 px-0.5 rounded-xl transition cursor-pointer ${
             activeTab === 'stats'
               ? 'text-[#E5B94F] font-black'
-              : 'text-[#C4D6CA] hover:text-[#FFFFFF] font-semibold'
+              : 'text-[#D7E6DC] hover:text-[#FFFFFF] font-semibold'
           }`}
         >
-          <BarChart3 className="w-5 h-5 shrink-0" />
+          <BarChart3 className="w-5 h-5 shrink-0" aria-hidden="true" />
           <span className="text-[10px] tracking-tight truncate max-w-full">{t('navStats')}</span>
         </button>
 
@@ -87,18 +88,25 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = React.memo(({
         <button
           type="button"
           data-testid="nav-tab-friends"
+          aria-current={activeTab === 'friends' ? 'page' : undefined}
+          aria-label={
+            pendingFriendRequestsCount > 0
+              ? `${t('navFriends')}, ${pendingFriendRequestsCount} bekleyen istek`
+              : t('navFriends')
+          }
           onClick={() => onSelectTab('friends')}
-          className={`min-w-0 relative flex flex-col items-center justify-center gap-0.5 py-1.5 px-0.5 rounded-xl transition cursor-pointer ${
+          className={`min-w-0 min-h-[44px] relative flex flex-col items-center justify-center gap-0.5 py-1.5 px-0.5 rounded-xl transition cursor-pointer ${
             activeTab === 'friends'
               ? 'text-[#60A5FA] font-black'
-              : 'text-[#C4D6CA] hover:text-[#FFFFFF] font-semibold'
+              : 'text-[#D7E6DC] hover:text-[#FFFFFF] font-semibold'
           }`}
         >
           <div className="relative">
-            <Users className="w-5 h-5 shrink-0" />
+            <Users className="w-5 h-5 shrink-0" aria-hidden="true" />
             {pendingFriendRequestsCount > 0 && (
               <span
                 data-testid="friends-request-badge"
+                aria-hidden="true"
                 className="absolute -top-1.5 -right-2.5 min-w-[17px] h-[17px] px-1 rounded-full bg-[#C93B32] text-[#FFFFFF] border border-[#0E2F1F] text-[10px] font-black leading-none flex items-center justify-center tabular-nums"
               >
                 {pendingFriendRequestsCount > 9 ? '9+' : pendingFriendRequestsCount}
@@ -139,14 +147,15 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = React.memo(({
         <button
           type="button"
           data-testid="nav-tab-league"
+          aria-current={activeTab === 'league' ? 'page' : undefined}
           onClick={() => onSelectTab('league')}
-          className={`min-w-0 flex flex-col items-center justify-center gap-0.5 py-1.5 px-0.5 rounded-xl transition cursor-pointer ${
+          className={`min-w-0 min-h-[44px] flex flex-col items-center justify-center gap-0.5 py-1.5 px-0.5 rounded-xl transition cursor-pointer ${
             activeTab === 'league'
               ? 'text-[#E5B94F] font-black'
-              : 'text-[#C4D6CA] hover:text-[#FFFFFF] font-semibold'
+              : 'text-[#D7E6DC] hover:text-[#FFFFFF] font-semibold'
           }`}
         >
-          <Trophy className="w-5 h-5 shrink-0" />
+          <Trophy className="w-5 h-5 shrink-0" aria-hidden="true" />
           <span className="text-[10px] tracking-tight truncate max-w-full">{t('navLeague')}</span>
         </button>
 
@@ -154,14 +163,15 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = React.memo(({
         <button
           type="button"
           data-testid="nav-tab-profile"
+          aria-current={activeTab === 'profile' ? 'page' : undefined}
           onClick={() => onSelectTab('profile')}
-          className={`min-w-0 relative flex flex-col items-center justify-center gap-0.5 py-1.5 px-0.5 rounded-xl transition cursor-pointer ${
+          className={`min-w-0 min-h-[44px] relative flex flex-col items-center justify-center gap-0.5 py-1.5 px-0.5 rounded-xl transition cursor-pointer ${
             activeTab === 'profile'
               ? 'text-[#4ADE80] font-black'
-              : 'text-[#C4D6CA] hover:text-[#FFFFFF] font-semibold'
+              : 'text-[#D7E6DC] hover:text-[#FFFFFF] font-semibold'
           }`}
         >
-          <User className="w-5 h-5 shrink-0" />
+          <User className="w-5 h-5 shrink-0" aria-hidden="true" />
           <span className="text-[10px] tracking-tight truncate max-w-full">{t('navProfile')}</span>
         </button>
       </div>

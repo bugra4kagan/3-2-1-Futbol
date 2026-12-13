@@ -59,5 +59,11 @@ final class AppTests: XCTestCase {
 
         let appCheckPlugin = AppCheckPlugin()
         XCTAssertEqual(appCheckPlugin.jsName, "AppCheck")
+
+        let storeReviewPlugin = StoreReviewPlugin()
+        XCTAssertEqual(storeReviewPlugin.jsName, "StoreReview")
+
+        let nativeSharePlugin = NativeSharePlugin()
+        XCTAssertEqual(nativeSharePlugin.jsName, "NativeShare")
     }
 }

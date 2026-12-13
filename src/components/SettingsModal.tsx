@@ -14,6 +14,7 @@ import {
   Settings,
   ShieldCheck,
   Smartphone,
+  Star,
   Trash2,
   Volume2,
   VolumeX,
@@ -33,6 +34,10 @@ import { isAdsEnabled, isRealMoneyIapEnabled } from '../game/monetizationFlags';
 import { sounds } from '../utils/audio';
 import { haptics, isHapticsEnabled, setHapticsEnabled } from '../utils/haptics';
 import { getAppVersionMetadata } from '../game/appVersion';
+import {
+  getStorePublicationStatus,
+  requestAppStoreRating,
+} from '../services/storeRatingService';
 
 export interface CloudUserSummary {
   uid: string;
@@ -107,6 +112,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     type: 'ok' | 'err' | 'info';
     text: string;
   } | null>(null);
+  const [isRatingBusy, setIsRatingBusy] = useState(false);
+  const [rateFeedback, setRateFeedback] = useState<{
+    type: 'ok' | 'info';
+    text: string;
+  } | null>(null);
+  const storePub = getStorePublicationStatus();
 
   if (!isOpen) return null;
 
@@ -168,6 +179,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   return (
     <div
       data-testid="settings-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="settings-modal-title"
       className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-[#092316]/88 overflow-y-auto animate-screen-fade"
     >
       <div className="relative w-full max-w-lg bg-[#124029] border-2 border-[#E5B94F]/45 rounded-3xl p-4 sm:p-6 shadow-2xl text-left my-auto max-h-[92dvh] flex flex-col overflow-hidden">
@@ -175,13 +189,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         <div className="flex items-center justify-between gap-2 pb-3 border-b border-white/15 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-10 h-10 rounded-2xl bg-[#168A52] border border-[#4ADE80]/50 text-white flex items-center justify-center shadow-lg shrink-0">
-              <Settings className="w-5 h-5 stroke-[2.4]" />
+              <Settings className="w-5 h-5 stroke-[2.4]" aria-hidden="true" />
             </div>
             <div className="min-w-0">
-              <h2 className="font-display text-lg sm:text-xl font-black text-[#F5F3EB] leading-tight uppercase">
+              <h2
+                id="settings-modal-title"
+                className="font-display text-lg sm:text-xl font-black text-[#F5F3EB] leading-tight uppercase"
+              >
                 {t('settings')}
               </h2>
-              <p className="text-[11px] text-[#C4D6CA] font-medium leading-snug">
+              <p className="text-[11px] text-[#D7E6DC] font-medium leading-snug">
                 {t('settingsSubtitle')}
               </p>
             </div>
@@ -191,10 +208,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             type="button"
             data-testid="settings-close-btn"
             onClick={onClose}
-            className="min-w-[40px] min-h-[40px] rounded-xl bg-[#0F273E] hover:bg-[#173857] border border-white/15 text-[#C4D6CA] hover:text-white flex items-center justify-center shrink-0 cursor-pointer"
+            className="min-w-[44px] min-h-[44px] rounded-xl bg-[#0F273E] hover:bg-[#173857] border border-white/15 text-[#D7E6DC] hover:text-white flex items-center justify-center shrink-0 cursor-pointer"
             aria-label={t('close')}
           >
-            <X className="w-5 h-5" />
+            <X className="w-5 h-5" aria-hidden="true" />
           </button>
         </div>
 
@@ -307,12 +324,82 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   sounds.playCorrect();
                   onOpenTutorial();
                 }}
-                className="px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 border border-amber-300 text-xs font-black transition cursor-pointer shrink-0 active:scale-95"
+                className="min-h-[40px] px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 border border-amber-300 text-xs font-black transition cursor-pointer shrink-0 active:scale-95"
               >
                 {t('tutorialStart')}
               </button>
             </section>
           )}
+
+          {/* 1.85 Optional Rate App (Google Play / App Store — zero rewards, zero popups, safe unpublished state) */}
+          <section
+            data-testid="settings-rate-app-section"
+            className="p-3.5 rounded-2xl bg-slate-950/85 border border-slate-800 space-y-2.5"
+          >
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-xl bg-amber-400/15 border border-amber-400/45 text-amber-300 flex items-center justify-center shrink-0">
+                  <Star className="w-5 h-5" aria-hidden="true" />
+                </div>
+                <div className="min-w-0">
+                  <span className="block text-sm font-black text-white">
+                    Oyunu Değerlendir
+                  </span>
+                  <span className="block text-[11px] text-slate-300 leading-snug">
+                    {storePub.isLive
+                      ? `${storePub.storeName} üzerinden görüşünü paylaş.`
+                      : storePub.platform === 'ios'
+                      ? 'App Store genel yayını açıldığında değerlendirme aktif olacak.'
+                      : storePub.platform === 'android'
+                      ? 'Google Play genel yayını açıldığında değerlendirme aktif olacak.'
+                      : 'Mağaza genel yayını açıldığında doğrudan puanlayabilirsin.'}
+                  </span>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                data-testid="settings-rate-app-btn"
+                disabled={isRatingBusy}
+                onClick={async () => {
+                  setIsRatingBusy(true);
+                  setRateFeedback(null);
+                  try {
+                    const res = await requestAppStoreRating();
+                    setRateFeedback({
+                      type: res.status === 'not_yet_published' ? 'info' : 'ok',
+                      text: res.message,
+                    });
+                  } finally {
+                    setIsRatingBusy(false);
+                  }
+                }}
+                className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#168A52] hover:bg-[#1fa363] text-white border border-[#4ADE80]/50 text-xs font-black transition cursor-pointer shrink-0 active:scale-95 disabled:opacity-60 flex items-center gap-1.5"
+              >
+                {isRatingBusy ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Star className="w-3.5 h-3.5 text-[#E5B94F]" aria-hidden="true" />
+                )}
+                <span>Değerlendir</span>
+              </button>
+            </div>
+
+            {rateFeedback && (
+              <p
+                data-testid="settings-rate-feedback"
+                role="status"
+                aria-live="polite"
+                className={`text-[11px] font-bold px-3 py-2 rounded-xl border ${
+                  rateFeedback.type === 'ok'
+                    ? 'bg-emerald-950/75 border-emerald-400/50 text-emerald-200'
+                    : 'bg-sky-950/75 border-sky-400/45 text-sky-200'
+                }`}
+              >
+                {rateFeedback.text}
+              </p>
+            )}
+          </section>
 
           {/* 2. Language Selector */}
           <section className="p-3.5 rounded-2xl bg-slate-950/85 border border-slate-800 space-y-2.5">
