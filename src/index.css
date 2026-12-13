@@ -46,6 +46,19 @@
     min-height: 100%;
   }
 
+  /* iOS Safari / WKWebView polish: prevent auto-zoom on input focus & preserve Dynamic Island safe areas */
+  @supports (-webkit-touch-callout: none) {
+    input[type='text'],
+    input[type='email'],
+    input[type='password'],
+    input[type='search'] {
+      font-size: max(16px, 1em);
+    }
+    body {
+      -webkit-overflow-scrolling: touch;
+    }
+  }
+
   h1,
   h2,
   h3,

@@ -1,14 +1,17 @@
 import { initializeApp } from 'firebase/app';
 import {
+  browserLocalPersistence,
   createUserWithEmailAndPassword,
   deleteUser,
   EmailAuthProvider,
   getAuth,
   getRedirectResult,
   GoogleAuthProvider,
+  initializeAuth,
   linkWithCredential,
   linkWithPopup,
   linkWithRedirect,
+  OAuthProvider,
   sendEmailVerification,
   sendPasswordResetEmail,
   signInAnonymously,
@@ -51,9 +54,16 @@ import {
 import {
   exchangeGoogleIdTokenWithFirebase,
   isNativeAndroidGoogleAuthPlatform,
+  isNativeIosGoogleAuthPlatform,
   signInWithNativeAndroidGoogle,
+  signInWithNativeIosGoogle,
   signOutNativeAndroidGoogle,
 } from './services/nativeGoogleAuthService';
+import {
+  exchangeAppleCredentialWithFirebase,
+  isNativeIosAppleAuthPlatform,
+  signInWithNativeApple,
+} from './services/nativeAppleAuthService';
 import {
   USERNAME_TAKEN_ERROR,
   USERNAME_UNVERIFIED_ERROR,
@@ -90,7 +100,17 @@ export const firebaseConfig = {
 export const app = initializeApp(firebaseConfig);
 export const rtdb = getDatabase(app);
 export const db = getFirestore(app);
-export const auth = getAuth(app);
+// On iOS WKWebView (capacitor://localhost), avoid IndexedDB persistence hang by using browserLocalPersistence
+export const auth =
+  typeof window !== 'undefined' && Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'ios'
+    ? (() => {
+        try {
+          return initializeAuth(app, { persistence: browserLocalPersistence });
+        } catch {
+          return getAuth(app);
+        }
+      })()
+    : getAuth(app);
 
 let appCheckInstance: AppCheck | null = null;
 
@@ -112,13 +132,19 @@ function readEnvFlag(key: string): string | undefined {
  */
 export function initializeFirebaseAppCheck(): {
   initialized: boolean;
-  provider: 'firebase_appcheck_play_integrity' | 'recaptcha_v3' | 'not_configured';
+  provider: 'firebase_appcheck_play_integrity' | 'firebase_appcheck_app_attest' | 'recaptcha_v3' | 'not_configured';
   enforcementEnabled: false;
 } {
   if (appCheckInstance) {
+    const plat = Capacitor.getPlatform();
     return {
       initialized: true,
-      provider: Capacitor.isNativePlatform() ? 'firebase_appcheck_play_integrity' : 'recaptcha_v3',
+      provider:
+        Capacitor.isNativePlatform() && plat === 'android'
+          ? 'firebase_appcheck_play_integrity'
+          : Capacitor.isNativePlatform() && plat === 'ios'
+          ? 'firebase_appcheck_app_attest'
+          : 'recaptcha_v3',
       enforcementEnabled: false,
     };
   }
@@ -127,6 +153,63 @@ export function initializeFirebaseAppCheck(): {
   }
 
   try {
+    if (Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'ios') {
+      const appCheckEnabled = readEnvFlag('VITE_FIREBASE_APPCHECK_ENABLED') !== 'false';
+      const iosAppId = readEnvFlag('VITE_FIREBASE_IOS_APP_ID');
+      const win = window as unknown as {
+        Capacitor?: {
+          Plugins?: {
+            AppCheck?: {
+              getFirebaseAppCheckToken: (opts: {
+                forceRefresh?: boolean;
+                projectId: string;
+                apiKey: string;
+                iosAppId?: string;
+              }) => Promise<{
+                ok: boolean;
+                token?: string;
+                expireTimeMillis?: number;
+                status?: string;
+                error?: string;
+              }>;
+            };
+          };
+        };
+      };
+      const plugin = win.Capacitor?.Plugins?.AppCheck;
+      if (appCheckEnabled && plugin?.getFirebaseAppCheckToken) {
+        appCheckInstance = initializeAppCheck(app, {
+          provider: new CustomProvider({
+            getToken: async () => {
+              const res = await plugin.getFirebaseAppCheckToken({
+                forceRefresh: false,
+                projectId: firebaseConfig.projectId,
+                apiKey: firebaseConfig.apiKey,
+                iosAppId,
+              });
+              if (!res.ok || !res.token) {
+                throw new Error(res.error || res.status || 'iOS Firebase App Check token unavailable');
+              }
+              return {
+                token: res.token,
+                expireTimeMillis:
+                  typeof res.expireTimeMillis === 'number' && res.expireTimeMillis > Date.now()
+                    ? res.expireTimeMillis
+                    : Date.now() + 50 * 60 * 1000,
+              };
+            },
+          }),
+          isTokenAutoRefreshEnabled: true,
+        });
+        return {
+          initialized: true,
+          provider: 'firebase_appcheck_app_attest',
+          enforcementEnabled: false,
+        };
+      }
+      return { initialized: false, provider: 'not_configured', enforcementEnabled: false };
+    }
+
     if (Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android') {
       const appCheckEnabled = readEnvFlag('VITE_FIREBASE_APPCHECK_ENABLED') !== 'false';
       const androidAppId = readEnvFlag('VITE_FIREBASE_ANDROID_APP_ID');
@@ -419,6 +502,18 @@ export async function signInWithGooglePopup(): Promise<User> {
     });
   }
 
+  if (isNativeIosGoogleAuthPlatform()) {
+    const iosClientId = readEnvFlag('VITE_GOOGLE_IOS_CLIENT_ID');
+    const nativeAuth = await signInWithNativeIosGoogle(undefined, iosClientId);
+    return exchangeGoogleIdTokenWithFirebase(nativeAuth.idToken, {
+      authStateReady: () => auth.authStateReady(),
+      getCurrentUser: () => auth.currentUser,
+      buildGoogleCredential: (idToken) => GoogleAuthProvider.credential(idToken),
+      linkWithCredential: (user, cred) => linkWithCredential(user, cred),
+      signInWithCredential: (cred) => signInWithCredential(auth, cred),
+    });
+  }
+
   const current = auth.currentUser;
   const isNative = Capacitor.isNativePlatform();
   if (current && current.isAnonymous) {
@@ -471,12 +566,66 @@ export async function signInWithGooglePopup(): Promise<User> {
   }
 }
 
+export async function signInWithApple(): Promise<User> {
+  if (isNativeIosAppleAuthPlatform()) {
+    const nativeApple = await signInWithNativeApple();
+    const provider = new OAuthProvider('apple.com');
+    const user = await exchangeAppleCredentialWithFirebase(nativeApple.idToken, nativeApple.rawNonce, {
+      authStateReady: () => auth.authStateReady(),
+      getCurrentUser: () => auth.currentUser,
+      buildAppleCredential: (idToken, rawNonce) =>
+        provider.credential({ idToken, rawNonce: rawNonce || undefined }),
+      linkWithCredential: (u, cred) => linkWithCredential(u, cred),
+      signInWithCredential: (cred) => signInWithCredential(auth, cred),
+    });
+    if (nativeApple.displayName && !user.displayName) {
+      await updateProfile(user, { displayName: nativeApple.displayName }).catch(() => {});
+    }
+    return user;
+  }
+
+  const appleProvider = new OAuthProvider('apple.com');
+  appleProvider.addScope('email');
+  appleProvider.addScope('name');
+  const current = auth.currentUser;
+  if (current && current.isAnonymous) {
+    try {
+      const linked = await linkWithPopup(current, appleProvider);
+      return linked.user;
+    } catch (err) {
+      const code =
+        err && typeof err === 'object' && 'code' in err ? String((err as { code?: unknown }).code) : '';
+      if (code.includes('credential-already-in-use') || code.includes('email-already-in-use')) {
+        const pendingCred = OAuthProvider.credentialFromError(err as never);
+        if (pendingCred) {
+          const signedIn = await signInWithCredential(auth, pendingCred);
+          return signedIn.user;
+        }
+        const credential = await signInWithPopup(auth, appleProvider);
+        return credential.user;
+      }
+      throw err;
+    }
+  }
+  const credential = await signInWithPopup(auth, appleProvider);
+  return credential.user;
+}
+
 export function mapFirebaseAuthErrorToTurkish(err: unknown): string {
   const code =
     err && typeof err === 'object' && 'code' in err ? String((err as { code?: unknown }).code) : '';
   const msg = err instanceof Error ? err.message : String(err);
   const combined = `${code} ${msg}`.toLowerCase();
 
+  if (combined.includes('ios-google-client-not-configured')) {
+    return 'iOS Google girişi için Firebase iOS yapılandırması bekleniyor. Apple ile Giriş veya E-posta kullanabilirsin.';
+  }
+  if (combined.includes('apple-auth-canceled')) {
+    return 'Apple ile giriş iptal edildi.';
+  }
+  if (combined.includes('native-apple-plugin-unavailable') || combined.includes('apple-auth-failed')) {
+    return 'Apple ile giriş şu anda tamamlanamadı. E-posta veya Misafir girişi ile devam edebilirsin.';
+  }
   if (combined.includes('native-google-no-credential')) {
     return 'Bu Android cihazda aktif Google hesabı bulunamadı veya Google Play imzalama (SHA-1) yapılandırması henüz tanımlanmamış.';
   }

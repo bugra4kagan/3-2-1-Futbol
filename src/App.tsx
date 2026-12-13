@@ -433,6 +433,7 @@ import {
   savePublicProfileToFirestore,
   saveUserBackupToFirestore,
   sendVerificationEmailToCurrentUser,
+  signInWithApple,
   signInWithGooglePopup,
   signOutFirebase,
   submitUserReportToFirestore,
@@ -2579,7 +2580,12 @@ trackGameEvent('match_complete', {
     setXoxState(null);
     setXoxNotice(null);
     setRematchState('idle');
-    if (exitTarget === 'intro' && typeof window !== 'undefined' && Capacitor.isNativePlatform()) {
+    if (
+      exitTarget === 'intro' &&
+      typeof window !== 'undefined' &&
+      Capacitor.isNativePlatform() &&
+      Capacitor.getPlatform() === 'android'
+    ) {
       void CapacitorApp.exitApp().catch(() => {});
       return;
     }
@@ -4951,6 +4957,42 @@ trackGameEvent('match_start', { mode: 'bot', minigame: selectedMinigame, difficu
     persistProgression(next);
   };
 
+  const handleAppleSignIn = async () => {
+    try {
+      const user = await signInWithApple();
+      if (!user || !user.uid) {
+        return {
+          ok: false,
+          error: 'Apple hesabı doğrulanamadı.',
+        };
+      }
+      cloudLoadedUidRef.current = user.uid;
+      setFirebaseUser(user);
+      setIsFirebaseEmailVerified(true);
+      setIsSyncingCloud(true);
+
+      const syncRes = await syncVerifiedGoogleWithServerAndCloud(user);
+      if (!syncRes.ok) {
+        cloudLoadedUidRef.current = null;
+        return {
+          ok: false,
+          error: syncRes.error || 'Apple hesabı bağlanamadı.',
+        };
+      }
+
+      return {
+        ok: true,
+        bonusCoinsAwarded: syncRes.bonusCoinsAwarded,
+        email: user.email || 'Apple ID',
+        needsUsername: syncRes.needsUsername,
+      };
+    } catch (err) {
+      return { ok: false, error: mapFirebaseAuthErrorToTurkish(err) };
+    } finally {
+      setIsSyncingCloud(false);
+    }
+  };
+
   const handleGoogleSignIn = async () => {
     try {
       const user = await signInWithGooglePopup();
@@ -6564,6 +6606,8 @@ trackGameEvent('match_start', { mode: 'bot', minigame: selectedMinigame, difficu
             initialNotice={authModalNotice}
             onSaveProfile={handleSaveProfile}
             onGoogleSignIn={handleGoogleSignIn}
+            onAppleSignIn={handleAppleSignIn}
+            showAppleSignIn={Capacitor.getPlatform() === 'ios'}
             onCheckEmailVerification={handleCheckEmailVerification}
             onPurchaseGift={handlePurchaseGiftAction}
             onClose={() => {

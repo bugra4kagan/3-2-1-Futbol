@@ -19,18 +19,23 @@ export interface NativeGoogleAuthResult {
 }
 
 export interface NativeGoogleAuthBridge {
-  isAvailable?: () => Promise<{ available: boolean; provider?: string }>;
-  signIn: (opts?: { serverClientId?: string }) => Promise<NativeGoogleAuthResult>;
+  isAvailable?: () => Promise<{ available: boolean; provider?: string; configured?: boolean }>;
+  signIn: (opts?: { serverClientId?: string; iosClientId?: string }) => Promise<NativeGoogleAuthResult>;
   signOut?: () => Promise<{ ok: boolean; message?: string }>;
 }
 
 export interface NativeGoogleAuthEnv {
   isNativeAndroid?: () => boolean;
+  isNativeIos?: () => boolean;
   getBridge?: () => NativeGoogleAuthBridge | null;
 }
 
 function defaultIsNativeAndroid(): boolean {
   return Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
+}
+
+function defaultIsNativeIos(): boolean {
+  return Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'ios';
 }
 
 function defaultGetBridge(): NativeGoogleAuthBridge | null {
@@ -47,6 +52,43 @@ function defaultGetBridge(): NativeGoogleAuthBridge | null {
 
 export function isNativeAndroidGoogleAuthPlatform(env?: NativeGoogleAuthEnv): boolean {
   return env?.isNativeAndroid ? env.isNativeAndroid() : defaultIsNativeAndroid();
+}
+
+export function isNativeIosGoogleAuthPlatform(env?: NativeGoogleAuthEnv): boolean {
+  return env?.isNativeIos ? env.isNativeIos() : defaultIsNativeIos();
+}
+
+export async function signInWithNativeIosGoogle(
+  env?: NativeGoogleAuthEnv,
+  iosClientId?: string
+): Promise<{ idToken: string; email?: string; displayName?: string }> {
+  if (!isNativeIosGoogleAuthPlatform(env)) {
+    throw new Error('native-google-auth-ios-only');
+  }
+
+  const bridge = env?.getBridge ? env.getBridge() : defaultGetBridge();
+  if (!bridge || typeof bridge.signIn !== 'function') {
+    throw new Error('native-google-plugin-unavailable');
+  }
+
+  const res = await bridge.signIn({ iosClientId });
+  if (!res?.ok || !res.idToken) {
+    const code = String(res?.code || '').trim();
+    const msg = String(res?.message || '').trim();
+    if (code === 'USER_CANCELED') {
+      throw new Error('popup-closed-by-user');
+    }
+    if (code === 'IOS_GOOGLE_CLIENT_NOT_CONFIGURED') {
+      throw new Error('ios-google-client-not-configured');
+    }
+    throw new Error(msg || code || 'native-google-signin-failed');
+  }
+
+  return {
+    idToken: res.idToken.trim(),
+    email: res.email,
+    displayName: res.displayName,
+  };
 }
 
 export async function signInWithNativeAndroidGoogle(
