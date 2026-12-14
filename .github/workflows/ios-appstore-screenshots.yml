@@ -16,8 +16,8 @@ concurrency:
 jobs:
   capture-screenshots:
     name: Capture 6 iOS Simulator App Store Screenshots
-    runs-on: macos-26
-    timeout-minutes: 35
+    runs-on: macos-26-intel
+    timeout-minutes: 45
 
     steps:
       - name: Checkout repository
