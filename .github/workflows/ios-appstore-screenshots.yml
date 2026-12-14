@@ -1,0 +1,214 @@
+name: iOS App Store Screenshots
+
+on:
+  push:
+    tags:
+      - 'ios-screenshots-*'
+  workflow_dispatch:
+
+concurrency:
+  group: ios-appstore-screenshots-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  capture-screenshots:
+    name: Capture 6 iOS Simulator App Store Screenshots
+    runs-on: macos-26-intel
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Select latest installed Xcode
+        run: |
+          BEST_XCODE=$(ls -d /Applications/Xcode*.app 2>/dev/null | sort -V | tail -n 1)
+          if [ -n "$BEST_XCODE" ]; then
+            sudo xcode-select -s "$BEST_XCODE/Contents/Developer"
+          fi
+          xcodebuild -version
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci --legacy-peer-deps
+
+      - name: Build clean iOS web bundle
+        env:
+          VITE_ENABLE_ADS: 'false'
+          VITE_ENABLE_ANALYTICS: 'false'
+          VITE_ENABLE_REAL_MONEY_IAP: 'false'
+          VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
+          VITE_FIREBASE_AUTH_DOMAIN: ${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
+          VITE_FIREBASE_DATABASE_URL: ${{ secrets.VITE_FIREBASE_DATABASE_URL }}
+          VITE_FIREBASE_PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
+          VITE_FIREBASE_STORAGE_BUCKET: ${{ secrets.VITE_FIREBASE_STORAGE_BUCKET }}
+          VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.VITE_FIREBASE_MESSAGING_SENDER_ID }}
+          VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
+          VITE_GOOGLE_IOS_CLIENT_ID: ${{ secrets.VITE_GOOGLE_IOS_CLIENT_ID }}
+          VITE_GOOGLE_WEB_CLIENT_ID: ${{ secrets.VITE_GOOGLE_WEB_CLIENT_ID }}
+          VITE_API_URL: ${{ secrets.VITE_API_URL }}
+        run: npm run build
+
+      - name: Sync Capacitor iOS
+        run: npx cap sync ios
+
+      - name: Select & Boot Dynamic Island iPhone Simulator (1206x2622 or 1179x2556)
+        id: sim
+        run: |
+          python3 - <<'PY' > /tmp/sim_select.env
+          import json, subprocess, sys
+
+          data = json.loads(subprocess.check_output(['xcrun', 'simctl', 'list', 'devices', 'available', '--json']))
+          # Preferred Dynamic Island medium display models:
+          # iPhone 17 / iPhone 16 Pro -> 1206 x 2622
+          # iPhone 16 / iPhone 15 Pro / iPhone 15 / iPhone 14 Pro -> 1179 x 2556
+          preferred = [
+              'iPhone 17',
+              'iPhone 16 Pro',
+              'iPhone 16',
+              'iPhone 15 Pro',
+              'iPhone 15',
+              'iPhone 14 Pro',
+          ]
+          chosen = None
+          for target in preferred:
+              for runtime, devices in sorted(data.get('devices', {}).items(), reverse=True):
+                  if 'iOS' not in runtime:
+                      continue
+                  for dev in devices:
+                      if dev.get('isAvailable') and dev.get('name') == target:
+                          chosen = (dev['udid'], dev['name'], runtime)
+                          break
+                  if chosen:
+                      break
+              if chosen:
+                  break
+
+          if not chosen:
+              print('No matching Dynamic Island iPhone Simulator found', file=sys.stderr)
+              sys.exit(1)
+
+          print(f"SIM_UDID={chosen[0]}")
+          print(f"SIM_NAME={chosen[1]}")
+          print(f"SIM_RUNTIME={chosen[2]}")
+          PY
+          cat /tmp/sim_select.env
+          cat /tmp/sim_select.env >> "$GITHUB_OUTPUT"
+          source /tmp/sim_select.env
+          xcrun simctl boot "$SIM_UDID" || true
+          xcrun simctl bootstatus "$SIM_UDID" -b
+          xcrun simctl status_bar "$SIM_UDID" override \
+            --time "9:41" \
+            --batteryState charged \
+            --batteryLevel 100 \
+            --wifiBars 3 \
+            --cellularBars 4 || true
+
+      - name: Capture 6 real screenshots on iOS Simulator
+        run: |
+          mkdir -p /tmp/AppStore-Screenshots-Raw /tmp/AppStore-Screenshots
+          TEST_RUNNER_CAPTURE_APPSTORE_SCREENSHOTS=1 \
+          TEST_RUNNER_SCREENSHOT_OUT_DIR=/tmp/AppStore-Screenshots-Raw \
+          xcodebuild test \
+            -project ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Debug \
+            -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.SIM_UDID }}" \
+            -only-testing:AppTests/AppTests/testCaptureAppStoreScreenshots \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Strip alpha channel (24-bit opaque RGB PNG) & verify dimensions
+        run: |
+          swift - <<'SWIFT'
+          import Foundation
+          import CoreGraphics
+          import ImageIO
+          import UniformTypeIdentifiers
+
+          let rawDir = "/tmp/AppStore-Screenshots-Raw"
+          let outDir = "/tmp/AppStore-Screenshots"
+          let expectedFiles = [
+              "01-ana-menu.png",
+              "02-iki-kulup.png",
+              "03-futbol-xox.png",
+              "04-kariyer-yolu.png",
+              "05-cevrimici-1v1.png",
+              "06-lig-siralama.png"
+          ]
+
+          for name in expectedFiles {
+              let inUrl = URL(fileURLWithPath: "\(rawDir)/\(name)")
+              let outUrl = URL(fileURLWithPath: "\(outDir)/\(name)")
+              guard let src = CGImageSourceCreateWithURL(inUrl as CFURL, nil),
+                    let cgImage = CGImageSourceCreateImageAtIndex(src, 0, nil) else {
+                  fputs("Missing or unreadable screenshot: \(inUrl.path)\n", stderr)
+                  exit(1)
+              }
+
+              let width = cgImage.width
+              let height = cgImage.height
+              let colorSpace = CGColorSpaceCreateDeviceRGB()
+              guard let ctx = CGContext(
+                  data: nil,
+                  width: width,
+                  height: height,
+                  bitsPerComponent: 8,
+                  bytesPerRow: 0,
+                  space: colorSpace,
+                  bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+              ) else {
+                  fputs("Failed to create opaque RGB context for \(name)\n", stderr)
+                  exit(1)
+              }
+
+              ctx.setFillColor(red: 13.0/255.0, green: 56.0/255.0, blue: 34.0/255.0, alpha: 1.0)
+              ctx.fill(CGRect(x: 0, y: 0, width: width, height: height))
+              ctx.draw(cgImage, in: CGRect(x: 0, y: 0, width: width, height: height))
+
+              guard let opaqueImage = ctx.makeImage(),
+                    let dest = CGImageDestinationCreateWithURL(outUrl as CFURL, UTType.png.identifier as CFString, 1, nil) else {
+                  fputs("Failed to write opaque PNG for \(name)\n", stderr)
+                  exit(1)
+              }
+              CGImageDestinationAddImage(dest, opaqueImage, nil)
+              if !CGImageDestinationFinalize(dest) {
+                  fputs("Failed to finalize PNG for \(name)\n", stderr)
+                  exit(1)
+              }
+              print("Flattened \(name): \(width)x\(height)")
+          }
+          SWIFT
+
+          echo "=== Verifying all 6 PNGs with sips ==="
+          for f in 01-ana-menu.png 02-iki-kulup.png 03-futbol-xox.png 04-kariyer-yolu.png 05-cevrimici-1v1.png 06-lig-siralama.png; do
+            FILE="/tmp/AppStore-Screenshots/$f"
+            if [ ! -f "$FILE" ]; then
+              echo "MISSING: $FILE"
+              exit 1
+            fi
+            W=$(sips -g pixelWidth "$FILE" | awk '/pixelWidth/{print $2}')
+            H=$(sips -g pixelHeight "$FILE" | awk '/pixelHeight/{print $2}')
+            ALPHA=$(sips -g hasAlpha "$FILE" | awk '/hasAlpha/{print $2}')
+            echo "$f -> ${W}x${H}, hasAlpha=${ALPHA}"
+            if [ "$ALPHA" != "no" ]; then
+              echo "ERROR: $f still has alpha channel!"
+              exit 1
+            fi
+            if ! { [ "$W" = "1206" ] && [ "$H" = "2622" ]; } && ! { [ "$W" = "1179" ] && [ "$H" = "2556" ]; }; then
+              echo "ERROR: $f has unexpected dimensions ${W}x${H}"
+              exit 1
+            fi
+          done
+
+      - name: Upload AppStore-Screenshots artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AppStore-Screenshots
+          path: /tmp/AppStore-Screenshots/*.png
+          retention-days: 30
+          if-no-files-found: error
