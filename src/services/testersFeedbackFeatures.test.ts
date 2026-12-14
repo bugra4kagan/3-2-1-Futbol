@@ -196,10 +196,10 @@ test('AuthModal, SettingsModal, OnboardingModal, BottomNavBar, and native plugin
   assert.match(pbxproj, /StoreReviewPlugin\.swift/);
   assert.match(pbxproj, /NativeSharePlugin\.swift/);
 
-  // Android closed-test 1.1.4 / v9 and AD_ID removal remain untouched
+  // Android 1.2.0 / versionCode 10 and AD_ID removal remain consistent
   const buildGradle = fs.readFileSync(path.join(root, 'android/app/build.gradle'), 'utf8');
-  assert.match(buildGradle, /versionCode 9/);
-  assert.match(buildGradle, /versionName "1\.1\.4"/);
+  assert.match(buildGradle, /versionCode 10/);
+  assert.match(buildGradle, /versionName "1\.2\.0"/);
   const manifest = fs.readFileSync(
     path.join(root, 'android/app/src/main/AndroidManifest.xml'),
     'utf8'

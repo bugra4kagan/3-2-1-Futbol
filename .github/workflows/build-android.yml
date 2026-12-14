@@ -2,6 +2,11 @@ name: Build Android APK & AAB
 
 on:
   workflow_dispatch:
+    inputs:
+      build_debug_apk:
+        description: "Also build & upload Debug APK alongside Signed Release AAB"
+        type: boolean
+        default: true
 
 jobs:
   build-android:
@@ -58,14 +63,14 @@ jobs:
           fi
 
       - name: Build Debug Web Bundle (Official AdMob Test IDs)
-        if: github.event_name != 'workflow_dispatch'
+        if: github.event_name != 'workflow_dispatch' || inputs.build_debug_apk == true
         env:
           VITE_ADMOB_ALLOW_TEST_FALLBACK: "true"
           VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL }}
         run: npm run build
 
       - name: Sync Capacitor Android (Debug)
-        if: github.event_name != 'workflow_dispatch'
+        if: github.event_name != 'workflow_dispatch' || inputs.build_debug_apk == true
         run: npx cap sync android
 
       - name: Prepare Gradle wrapper
@@ -74,7 +79,7 @@ jobs:
           chmod +x android/gradlew
 
       - name: Build Debug APK
-        if: github.event_name != 'workflow_dispatch'
+        if: github.event_name != 'workflow_dispatch' || inputs.build_debug_apk == true
         working-directory: android
         run: ./gradlew assembleDebug --no-daemon --stacktrace
 
@@ -141,8 +146,8 @@ jobs:
             grep -E 'package=|versionCode=|versionName=' "$MERGED_MANIFEST" | head -n 5
           fi
           grep -q 'applicationId "com.futbol321.challenge"' app/build.gradle
-          grep -q 'versionCode 9' app/build.gradle
-          grep -q 'versionName "1.1.4"' app/build.gradle
+          grep -q 'versionCode 10' app/build.gradle
+          grep -q 'versionName "1.2.0"' app/build.gradle
 
           # Verify compiled AAB contains the configured Render backend URL inside base/assets/public
           if [ -n "$EXPECTED_BACKEND_URL" ]; then
@@ -156,7 +161,7 @@ jobs:
           fi
 
       - name: Upload Debug APK artifact
-        if: github.event_name != 'workflow_dispatch'
+        if: github.event_name != 'workflow_dispatch' || inputs.build_debug_apk == true
         uses: actions/upload-artifact@v4
         with:
           name: 3-2-1-futbol-debug-apk

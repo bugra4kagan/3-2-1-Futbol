@@ -8,8 +8,8 @@ final class AppTests: XCTestCase {
         let info = try XCTUnwrap(bundle.infoDictionary)
 
         XCTAssertEqual(bundle.bundleIdentifier, "com.futbol321.challenge")
-        XCTAssertEqual(info["CFBundleShortVersionString"] as? String, "1.1.4")
-        XCTAssertEqual(info["CFBundleVersion"] as? String, "9")
+        XCTAssertEqual(info["CFBundleShortVersionString"] as? String, "1.2.0")
+        XCTAssertEqual(info["CFBundleVersion"] as? String, "1")
         XCTAssertEqual(info["ITSAppUsesNonExemptEncryption"] as? Bool, false)
         XCTAssertEqual(info["UIRequiresFullScreen"] as? Bool, true)
 

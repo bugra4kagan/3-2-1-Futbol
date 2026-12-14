@@ -95,7 +95,7 @@ test('signInWithNativeIosGoogle handles configured token and unconfigured iOS cl
   );
 });
 
-test('iOS project excludes AdMob/tracking, includes PrivacyInfo.xcprivacy, opaque icon, and matches v1.1.4 (build 9)', () => {
+test('iOS project excludes AdMob/tracking, includes PrivacyInfo.xcprivacy, opaque icon, and matches v1.2.0 (build 1)', () => {
   const root = process.cwd();
   const capConfig = fs.readFileSync(path.resolve(root, 'capacitor.config.ts'), 'utf8');
   assert.match(capConfig, /includePlugins:\s*\[\s*'@capacitor\/app'\s*\]/);
@@ -132,8 +132,8 @@ test('iOS project excludes AdMob/tracking, includes PrivacyInfo.xcprivacy, opaqu
     'utf8'
   );
   assert.match(pbxproj, /PRODUCT_BUNDLE_IDENTIFIER = com\.futbol321\.challenge;/);
-  assert.match(pbxproj, /MARKETING_VERSION = 1\.1\.4;/);
-  assert.match(pbxproj, /CURRENT_PROJECT_VERSION = 9;/);
+  assert.match(pbxproj, /MARKETING_VERSION = 1\.2\.0;/);
+  assert.match(pbxproj, /CURRENT_PROJECT_VERSION = 1;/);
   assert.match(pbxproj, /PrivacyInfo\.xcprivacy/);
   assert.match(pbxproj, /AppleAuthPlugin\.swift/);
   assert.match(pbxproj, /GoogleAuthPlugin\.swift/);
