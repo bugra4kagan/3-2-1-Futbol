@@ -1,0 +1,358 @@
+name: Build & Test iOS App (Unsigned & TestFlight IPA)
+
+on:
+  push:
+    branches:
+      - feat/ios-appstore-release
+    tags:
+      - "ios-ipa-*"
+  workflow_dispatch:
+    inputs:
+      build_signed_ipa:
+        description: "Build signed Release IPA (requires Apple Developer signing secrets)"
+        type: boolean
+        default: true
+      upload_testflight:
+        description: "Upload signed IPA to TestFlight via App Store Connect API Key (explicit opt-in)"
+        type: boolean
+        default: false
+      macos_runner:
+        description: "GitHub macOS runner image (all include Xcode 26+ / iOS 26 SDK)"
+        type: choice
+        default: macos-26-intel
+        options:
+          - macos-26-intel
+          - macos-15-intel
+          - macos-26
+          - macos-15
+          - macos-latest
+
+jobs:
+  build-and-test-ios:
+    name: iOS Build, Simulator XCTest & Optional Signed IPA (iOS 26 SDK)
+    runs-on: ${{ inputs.macos_runner || 'macos-26-intel' }}
+    env:
+      DO_SIGNED_IPA: ${{ (github.event_name == 'workflow_dispatch' && inputs.build_signed_ipa == true) || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/ios-ipa-')) }}
+      DO_TESTFLIGHT: ${{ github.event_name == 'workflow_dispatch' && inputs.build_signed_ipa == true && inputs.upload_testflight == true }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify iOS Project Exists on Selected Branch
+        run: |
+          if [ ! -d "ios/App/App.xcodeproj" ]; then
+            echo "::error::iOS project not found on this branch. Please select branch 'feat/ios-appstore-release' in Run workflow!"
+            exit 1
+          fi
+
+      - name: Select Xcode 26+ & Verify iOS 26 SDK Version
+        run: |
+          XCODE_APP=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -n 1 || true)
+          if [ -n "$XCODE_APP" ]; then
+            echo "Selecting $XCODE_APP"
+            sudo xcode-select -s "$XCODE_APP/Contents/Developer"
+          fi
+          xcodebuild -version
+          xcodebuild -showsdks | grep -E "iphoneos|iphonesimulator"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --legacy-peer-deps
+
+      - name: Run TypeScript & Automated Unit Tests
+        run: |
+          npx tsc --noEmit
+          node --import tsx --test src/game/*.test.ts src/services/*.test.ts src/utils/*.test.ts
+
+      - name: Build Clean Web Bundle (No Ads, No Analytics, No Server Bundle)
+        env:
+          VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL || 'https://three-2-1-futbol-1.onrender.com' }}
+          VITE_ENABLE_ADS: "false"
+          VITE_ENABLE_REAL_MONEY_IAP: "false"
+          VITE_ENABLE_ANALYTICS: "false"
+          VITE_GOOGLE_IOS_CLIENT_ID: ${{ secrets.VITE_GOOGLE_IOS_CLIENT_ID }}
+          VITE_FIREBASE_IOS_APP_ID: ${{ secrets.VITE_FIREBASE_IOS_APP_ID }}
+        run: |
+          npm run clean
+          npm run build
+          npm run verify:bundle
+
+      - name: Sync Capacitor iOS & Verify Zero AdMob / Tracking Bloat
+        run: |
+          npx cap sync ios
+          plutil -lint ios/App/App/Info.plist
+          plutil -lint ios/App/App/PrivacyInfo.xcprivacy
+          plutil -lint ios/App/App/App.entitlements
+          if grep -iE 'admob|GoogleMobileAds' ios/App/CapApp-SPM/Package.swift; then
+            echo "::error::AdMob SDK must NOT be included in iOS CapApp-SPM Package.swift!"
+            exit 1
+          fi
+          if [ -f ios/App/App/public/server.mjs ]; then
+            echo "::error::server.mjs must NOT be bundled into iOS app!"
+            exit 1
+          fi
+          echo "IOS_CLEAN_SYNC_OK=true"
+
+      - name: Run iOS Simulator XCTest Suite
+        run: |
+          SIM_ID=$(xcrun simctl list devices available -j | python3 -c "
+          import json, sys
+          data = json.load(sys.stdin)
+          for runtime, devices in sorted(data.get('devices', {}).items(), reverse=True):
+              if 'iOS' not in runtime:
+                  continue
+              for d in devices:
+                  if d.get('isAvailable') and 'iPhone' in d.get('name', ''):
+                      print(d['udid'])
+                      sys.exit(0)
+          sys.exit(1)
+          ")
+          echo "Using iOS Simulator UDID: $SIM_ID"
+          xcodebuild test \
+            -project ios/App/App.xcodeproj \
+            -scheme App \
+            -destination "platform=iOS Simulator,id=$SIM_ID" \
+            -derivedDataPath ios/App/build/DerivedDataSim \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY=""
+
+      - name: Build Unsigned Release iOS App (iphoneos SDK)
+        if: env.DO_SIGNED_IPA != 'true'
+        run: |
+          xcodebuild build \
+            -project ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath ios/App/build/DerivedDataRelease \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY=""
+          APP_PATH="ios/App/build/DerivedDataRelease/Build/Products/Release-iphoneos/App.app"
+          test -d "$APP_PATH"
+          test -f "$APP_PATH/PrivacyInfo.xcprivacy"
+          test -f "$APP_PATH/public/index.html"
+          plutil -p "$APP_PATH/Info.plist" | grep -E "CFBundleIdentifier|CFBundleShortVersionString|CFBundleVersion|ITSAppUsesNonExemptEncryption"
+          mkdir -p ios/App/output
+          ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" ios/App/output/3-2-1-futbol-ios-unsigned-release.zip
+          ls -lh ios/App/output/3-2-1-futbol-ios-unsigned-release.zip
+
+      - name: Upload Unsigned Release iOS Verification Artifact
+        if: env.DO_SIGNED_IPA != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: 3-2-1-futbol-ios-unsigned-release
+          path: ios/App/output/3-2-1-futbol-ios-unsigned-release.zip
+          retention-days: 30
+
+      - name: Verify Apple Signing Secrets (Presence Only)
+        if: env.DO_SIGNED_IPA == 'true'
+        env:
+          HAS_P12: ${{ secrets.IOS_CERT_P12_BASE64 != '' }}
+          HAS_P12_PASS: ${{ secrets.IOS_CERT_PASSWORD != '' }}
+          HAS_PROFILE: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 != '' }}
+          HAS_TEAM: ${{ secrets.IOS_TEAM_ID != '' }}
+        run: |
+          echo "IOS_CERT_P12_BASE64 present: $HAS_P12"
+          echo "IOS_CERT_PASSWORD present: $HAS_P12_PASS"
+          echo "IOS_PROVISIONING_PROFILE_BASE64 present: $HAS_PROFILE"
+          echo "IOS_TEAM_ID present: $HAS_TEAM"
+          if [ "$HAS_P12" != "true" ] || [ "$HAS_P12_PASS" != "true" ] || [ "$HAS_PROFILE" != "true" ] || [ "$HAS_TEAM" != "true" ]; then
+            echo "::error::Missing Apple signing secrets (IOS_CERT_P12_BASE64, IOS_CERT_PASSWORD, IOS_PROVISIONING_PROFILE_BASE64, IOS_TEAM_ID)."
+            exit 1
+          fi
+
+      - name: Inject Firebase GoogleService-Info.plist (Secret Safe)
+        if: env.DO_SIGNED_IPA == 'true'
+        env:
+          GOOGLE_SERVICE_INFO_PLIST_BASE64: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST_BASE64 }}
+        run: |
+          if [ -n "$GOOGLE_SERVICE_INFO_PLIST_BASE64" ]; then
+            echo "$GOOGLE_SERVICE_INFO_PLIST_BASE64" | tr -d '\n\r ' | base64 --decode > ios/App/App/GoogleService-Info.plist
+            plutil -lint ios/App/App/GoogleService-Info.plist
+            CLIENT_ID=$(/usr/libexec/PlistBuddy -c "Print :CLIENT_ID" ios/App/App/GoogleService-Info.plist 2>/dev/null || true)
+            REVERSED_ID=$(/usr/libexec/PlistBuddy -c "Print :REVERSED_CLIENT_ID" ios/App/App/GoogleService-Info.plist 2>/dev/null || true)
+            if [ -n "$CLIENT_ID" ]; then
+              /usr/libexec/PlistBuddy -c "Add :GIDClientID string $CLIENT_ID" ios/App/App/Info.plist 2>/dev/null || \
+                /usr/libexec/PlistBuddy -c "Set :GIDClientID $CLIENT_ID" ios/App/App/Info.plist
+              echo "IOS_GID_CLIENT_CONFIGURED=true"
+            fi
+            if [ -n "$REVERSED_ID" ]; then
+              /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes array" ios/App/App/Info.plist 2>/dev/null || true
+              /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:0 dict" ios/App/App/Info.plist 2>/dev/null || true
+              /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes array" ios/App/App/Info.plist 2>/dev/null || true
+              /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes:0 string $REVERSED_ID" ios/App/App/Info.plist 2>/dev/null || true
+              echo "IOS_REVERSED_URL_SCHEME_CONFIGURED=true"
+            fi
+          fi
+
+      - name: Install Apple Distribution Certificate & Provisioning Profile
+        if: env.DO_SIGNED_IPA == 'true'
+        env:
+          IOS_CERT_P12_BASE64: ${{ secrets.IOS_CERT_P12_BASE64 }}
+          IOS_CERT_PASSWORD: ${{ secrets.IOS_CERT_PASSWORD }}
+          IOS_PROVISIONING_PROFILE_BASE64: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
+        run: |
+          KEYCHAIN_PATH=$RUNNER_TEMP/app-signing.keychain-db
+          KEYCHAIN_PASS=$(openssl rand -base64 24)
+          echo "$IOS_CERT_P12_BASE64" | tr -d '\n\r ' | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          echo "$IOS_PROVISIONING_PROFILE_BASE64" | tr -d '\n\r ' | base64 --decode > "$RUNNER_TEMP/profile.mobileprovision"
+
+          security create-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+          security unlock-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+          security import "$RUNNER_TEMP/cert.p12" -P "$IOS_CERT_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
+          security set-key-partition-list -S apple-tool:,apple: -k "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+          security list-keychain -d user -s "$KEYCHAIN_PATH" login.keychain-db
+          security default-keychain -s "$KEYCHAIN_PATH"
+
+          IDENT_COUNT=$(security find-identity -v -p codesigning "$KEYCHAIN_PATH" | grep -c "Apple Distribution\|iPhone Distribution" || true)
+          echo "CODE_SIGNING_IDENTITIES_FOUND=$IDENT_COUNT"
+          if [ "$IDENT_COUNT" -lt 1 ]; then
+            echo "::error::No Apple Distribution signing identity found in imported .p12 certificate!"
+            exit 1
+          fi
+
+          mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles
+          security cms -D -i "$RUNNER_TEMP/profile.mobileprovision" > "$RUNNER_TEMP/profile.plist"
+          PROFILE_UUID=$(/usr/libexec/PlistBuddy -c "Print :UUID" "$RUNNER_TEMP/profile.plist")
+          PROFILE_NAME=$(/usr/libexec/PlistBuddy -c "Print :Name" "$RUNNER_TEMP/profile.plist")
+          cp "$RUNNER_TEMP/profile.mobileprovision" ~/Library/MobileDevice/Provisioning\ Profiles/"$PROFILE_UUID".mobileprovision
+          echo "PROFILE_UUID=$PROFILE_UUID" >> "$GITHUB_ENV"
+          echo "PROFILE_NAME=$PROFILE_NAME" >> "$GITHUB_ENV"
+
+          python3 - <<'PY'
+          import os, plistlib
+          with open(f"{os.environ['RUNNER_TEMP']}/profile.plist", "rb") as f:
+              prof = plistlib.load(f)
+          prof_ent = prof.get("Entitlements", {})
+          ent_path = "ios/App/App/App.entitlements"
+          with open(ent_path, "rb") as f:
+              app_ent = plistlib.load(f)
+          if "com.apple.developer.applesignin" not in prof_ent:
+              app_ent.pop("com.apple.developer.applesignin", None)
+          if "com.apple.developer.devicecheck.appattest-environment" not in prof_ent:
+              app_ent.pop("com.apple.developer.devicecheck.appattest-environment", None)
+          with open(ent_path, "wb") as f:
+              plistlib.dump(app_ent, f)
+          print("ALIGNED_ENTITLEMENT_KEYS=", sorted(app_ent.keys()))
+          PY
+          rm -f "$RUNNER_TEMP/cert.p12" "$RUNNER_TEMP/profile.mobileprovision" "$RUNNER_TEMP/profile.plist"
+
+      - name: Configure App Target Signing, Archive & Export Signed IPA
+        if: env.DO_SIGNED_IPA == 'true'
+        env:
+          IOS_TEAM_ID: ${{ secrets.IOS_TEAM_ID }}
+        run: |
+          python3 - <<'PY'
+          import os, re
+          pbx_path = "ios/App/App.xcodeproj/project.pbxproj"
+          team_id = os.environ["IOS_TEAM_ID"].strip()
+          profile_name = os.environ["PROFILE_NAME"].strip()
+          with open(pbx_path, "r", encoding="utf-8") as f:
+              text = f.read()
+
+          pattern = r"(504EC3181FED79650016851F /\* Release \*/ = \{[\s\S]*?buildSettings = \{[\s\S]*?)(CODE_SIGN_STYLE = Automatic;)"
+          replacement = (
+              r"\1CODE_SIGN_STYLE = Manual;\n"
+              f'\t\t\t\tCODE_SIGN_ENTITLEMENTS = App/App.entitlements;\n'
+              f'\t\t\t\tCODE_SIGN_IDENTITY = "Apple Distribution";\n'
+              f'\t\t\t\tDEVELOPMENT_TEAM = "{team_id}";\n'
+              f'\t\t\t\tPROVISIONING_PROFILE_SPECIFIER = "{profile_name}";'
+          )
+          updated, count = re.subn(pattern, replacement, text, count=1)
+          if count != 1:
+              raise SystemExit("Failed to patch App target Release signing settings in project.pbxproj")
+          with open(pbx_path, "w", encoding="utf-8") as f:
+              f.write(updated)
+          print("PATCHED_APP_RELEASE_SIGNING=true")
+          PY
+
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key>
+            <string>app-store-connect</string>
+            <key>signingStyle</key>
+            <string>manual</string>
+            <key>teamID</key>
+            <string>${IOS_TEAM_ID}</string>
+            <key>provisioningProfiles</key>
+            <dict>
+              <key>com.futbol321.challenge</key>
+              <string>${PROFILE_NAME}</string>
+            </dict>
+            <key>stripSwiftSymbols</key>
+            <true/>
+            <key>uploadSymbols</key>
+            <true/>
+          </dict>
+          </plist>
+          EOF
+
+          xcodebuild archive \
+            -project ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -destination "generic/platform=iOS" \
+            -archivePath ios/App/build/App.xcarchive
+
+          xcodebuild -exportArchive \
+            -archivePath ios/App/build/App.xcarchive \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -exportPath ios/App/output/ipa
+
+          IPA_FILE=$(ls ios/App/output/ipa/*.ipa | head -n 1)
+          test -f "$IPA_FILE"
+          ls -lh "$IPA_FILE"
+
+          VERIFY_DIR="$RUNNER_TEMP/ipa-verify"
+          mkdir -p "$VERIFY_DIR"
+          unzip -q "$IPA_FILE" -d "$VERIFY_DIR"
+          test -f "$VERIFY_DIR/Payload/App.app/PrivacyInfo.xcprivacy"
+          test -f "$VERIFY_DIR/Payload/App.app/public/index.html"
+          if [ -f "ios/App/App/GoogleService-Info.plist" ]; then
+            test -f "$VERIFY_DIR/Payload/App.app/GoogleService-Info.plist"
+            echo "IPA_GOOGLE_SERVICE_INFO_BUNDLED=true"
+          fi
+          plutil -p "$VERIFY_DIR/Payload/App.app/Info.plist" | grep -E "CFBundleIdentifier|CFBundleShortVersionString|CFBundleVersion|ITSAppUsesNonExemptEncryption"
+          codesign --verify --deep --strict "$VERIFY_DIR/Payload/App.app"
+          echo "IPA_CODESIGN_VERIFIED=true"
+          rm -rf "$VERIFY_DIR" ios/App/App/GoogleService-Info.plist
+
+      - name: Upload Signed IPA Artifact
+        if: env.DO_SIGNED_IPA == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: 3-2-1-futbol-ios-signed-ipa
+          path: ios/App/output/ipa/*.ipa
+          retention-days: 30
+
+      - name: Upload to TestFlight (Explicit Workflow Dispatch Opt-In Only)
+        if: env.DO_TESTFLIGHT == 'true'
+        env:
+          API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          API_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          API_KEY_P8: ${{ secrets.APP_STORE_CONNECT_API_KEY_P8 }}
+        run: |
+          if [ -z "$API_KEY_ID" ] || [ -z "$API_ISSUER_ID" ] || [ -z "$API_KEY_P8" ]; then
+            echo "::error::Missing App Store Connect API Key secrets (APP_STORE_CONNECT_API_KEY_ID, APP_STORE_CONNECT_ISSUER_ID, APP_STORE_CONNECT_API_KEY_P8)!"
+            exit 1
+          fi
+          mkdir -p ~/.appstoreconnect/private_keys
+          echo "$API_KEY_P8" > ~/.appstoreconnect/private_keys/AuthKey_"$API_KEY_ID".p8
+          IPA_FILE=$(ls ios/App/output/ipa/*.ipa | head -n 1)
+          xcrun altool --upload-app \
+            -f "$IPA_FILE" \
+            -t ios \
+            --apiKey "$API_KEY_ID" \
+            --apiIssuer "$API_ISSUER_ID"
+          rm -rf ~/.appstoreconnect/private_keys
