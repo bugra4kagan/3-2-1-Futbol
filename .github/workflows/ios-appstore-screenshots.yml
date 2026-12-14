@@ -2,9 +2,12 @@ name: iOS App Store Screenshots
 
 on:
   push:
-    tags:
-      - 'ios-screenshots-*'
+    branches:
+      - 'ios-screenshots/capture-1.2.0-b1'
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 concurrency:
   group: ios-appstore-screenshots-${{ github.ref }}
@@ -13,12 +16,14 @@ concurrency:
 jobs:
   capture-screenshots:
     name: Capture 6 iOS Simulator App Store Screenshots
-    runs-on: macos-26-intel
-    timeout-minutes: 45
+    runs-on: macos-26
+    timeout-minutes: 35
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Select latest installed Xcode
         run: |
@@ -42,17 +47,19 @@ jobs:
           VITE_ENABLE_ADS: 'false'
           VITE_ENABLE_ANALYTICS: 'false'
           VITE_ENABLE_REAL_MONEY_IAP: 'false'
-          VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
-          VITE_FIREBASE_AUTH_DOMAIN: ${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
-          VITE_FIREBASE_DATABASE_URL: ${{ secrets.VITE_FIREBASE_DATABASE_URL }}
-          VITE_FIREBASE_PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
-          VITE_FIREBASE_STORAGE_BUCKET: ${{ secrets.VITE_FIREBASE_STORAGE_BUCKET }}
-          VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.VITE_FIREBASE_MESSAGING_SENDER_ID }}
-          VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
-          VITE_GOOGLE_IOS_CLIENT_ID: ${{ secrets.VITE_GOOGLE_IOS_CLIENT_ID }}
-          VITE_GOOGLE_WEB_CLIENT_ID: ${{ secrets.VITE_GOOGLE_WEB_CLIENT_ID }}
-          VITE_API_URL: ${{ secrets.VITE_API_URL }}
-        run: npm run build
+          VITE_API_URL: ''
+        run: |
+          npm run build
+          python3 - <<'PY'
+          from pathlib import Path
+
+          path = Path('dist/index.html')
+          html = path.read_text(encoding='utf-8')
+          head = '<head>'
+          assert head in html
+          policy = '''<meta http-equiv="Content-Security-Policy" content="connect-src 'self'">'''
+          path.write_text(html.replace(head, head + policy, 1), encoding='utf-8')
+          PY
 
       - name: Sync Capacitor iOS
         run: npx cap sync ios
@@ -69,6 +76,7 @@ jobs:
           # iPhone 16 / iPhone 15 Pro / iPhone 15 / iPhone 14 Pro -> 1179 x 2556
           preferred = [
               'iPhone 17',
+              'iPhone 17 Pro',
               'iPhone 16 Pro',
               'iPhone 16',
               'iPhone 15 Pro',
@@ -113,14 +121,16 @@ jobs:
         run: |
           mkdir -p /tmp/AppStore-Screenshots-Raw /tmp/AppStore-Screenshots
           TEST_RUNNER_CAPTURE_APPSTORE_SCREENSHOTS=1 \
-          TEST_RUNNER_SCREENSHOT_OUT_DIR=/tmp/AppStore-Screenshots-Raw \
           xcodebuild test \
             -project ios/App/App.xcodeproj \
             -scheme App \
             -configuration Debug \
             -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.SIM_UDID }}" \
+            -parallel-testing-enabled NO \
             -only-testing:AppTests/AppTests/testCaptureAppStoreScreenshots \
             CODE_SIGNING_ALLOWED=NO
+          APP_DATA=$(xcrun simctl get_app_container "${{ steps.sim.outputs.SIM_UDID }}" com.futbol321.challenge data)
+          cp "$APP_DATA/Documents/AppStore-Screenshots-Raw/"*.png /tmp/AppStore-Screenshots-Raw/
 
       - name: Strip alpha channel (24-bit opaque RGB PNG) & verify dimensions
         run: |
@@ -152,7 +162,7 @@ jobs:
 
               let width = cgImage.width
               let height = cgImage.height
-              let colorSpace = CGColorSpaceCreateDeviceRGB()
+              let colorSpace = CGColorSpace(name: CGColorSpace.sRGB)!
               guard let ctx = CGContext(
                   data: nil,
                   width: width,
@@ -184,6 +194,10 @@ jobs:
           }
           SWIFT
 
+          echo "### App Store Simulator verification" >> "$GITHUB_STEP_SUMMARY"
+          echo "Device: ${{ steps.sim.outputs.SIM_NAME }} (${{ steps.sim.outputs.SIM_RUNTIME }})" >> "$GITHUB_STEP_SUMMARY"
+          echo '| File | Pixels | Alpha |' >> "$GITHUB_STEP_SUMMARY"
+          echo '|---|---|---|' >> "$GITHUB_STEP_SUMMARY"
           echo "=== Verifying all 6 PNGs with sips ==="
           for f in 01-ana-menu.png 02-iki-kulup.png 03-futbol-xox.png 04-kariyer-yolu.png 05-cevrimici-1v1.png 06-lig-siralama.png; do
             FILE="/tmp/AppStore-Screenshots/$f"
@@ -195,6 +209,7 @@ jobs:
             H=$(sips -g pixelHeight "$FILE" | awk '/pixelHeight/{print $2}')
             ALPHA=$(sips -g hasAlpha "$FILE" | awk '/hasAlpha/{print $2}')
             echo "$f -> ${W}x${H}, hasAlpha=${ALPHA}"
+            echo "| $f | ${W} × ${H} | $ALPHA |" >> "$GITHUB_STEP_SUMMARY"
             if [ "$ALPHA" != "no" ]; then
               echo "ERROR: $f still has alpha channel!"
               exit 1

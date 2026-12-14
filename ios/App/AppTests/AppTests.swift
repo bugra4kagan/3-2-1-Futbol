@@ -72,107 +72,69 @@ final class AppTests: XCTestCase {
     @MainActor
     func testCaptureAppStoreScreenshots() async throws {
         guard ProcessInfo.processInfo.environment["CAPTURE_APPSTORE_SCREENSHOTS"] == "1" else {
-            return
+            throw XCTSkip("App Store capture is only enabled by the Simulator workflow")
         }
 
-        let outDir = ProcessInfo.processInfo.environment["SCREENSHOT_OUT_DIR"] ?? "/tmp/AppStore-Screenshots"
+        let documents = try FileManager.default.url(
+            for: .documentDirectory, in: .userDomainMask, appropriateFor: nil, create: true
+        )
+        let outDir = documents.appendingPathComponent("AppStore-Screenshots-Raw", isDirectory: true).path
         try FileManager.default.createDirectory(atPath: outDir, withIntermediateDirectories: true)
 
         let window = try await waitForKeyWindow(timeout: 20)
         let webView = try await waitForWebView(in: window, timeout: 20)
 
-        // Wait for initial Capacitor web app mount
-        try await Task.sleep(nanoseconds: 2_500_000_000)
-
-        // Seed clean Turkish demo localStorage state so intro/terms/tutorial don't block screenshots
-        let seedScript = """
-        (function() {
-            try {
-                localStorage.setItem('hasSeenTutorial_v1', 'true');
-                localStorage.setItem('321_terms_accepted_v1', 'true');
-                localStorage.setItem('football_language', 'tr');
-                const profile = {
-                    username: 'Kaptan10',
-                    avatarId: 'galatasaray',
-                    coins: 1250,
-                    leaguePoints: 1450,
-                    weeklyPoints: 650,
-                    totalPoints: 1450,
-                    wins: 24,
-                    losses: 6,
-                    draws: 2,
-                    xp: 3400,
-                    level: 12,
-                    favoriteTeam: 'Galatasaray'
-                };
-                localStorage.setItem('football_user_profile', JSON.stringify(profile));
-                return 'seeded';
-            } catch (e) {
-                return 'error:' + e.message;
-            }
-        })();
-        """
-        _ = try? await webView.evaluateJavaScript(seedScript)
+        let introStart = "[data-testid='animated-intro'] button[aria-label='Oyuna Başla']"
+        try await waitForSelector(introStart, in: webView, timeout: 45)
+        _ = try await webView.evaluateJavaScript("""
+        localStorage.setItem('hasSeenTutorial_v1', 'true');
+        localStorage.setItem('app_language_v1', 'tr');
+        localStorage.setItem('football_user_profile', JSON.stringify({
+            name: 'Kaptan10', avatar: 'ball', favoriteClubId: 'galatasaray'
+        }));
+        true;
+        """)
         webView.reload()
-        try await Task.sleep(nanoseconds: 3_000_000_000)
-
-        // Dismiss animated intro if still visible
-        if await elementExists(selector: "[data-testid='animated-intro']", in: webView) {
-            _ = try? await webView.evaluateJavaScript("""
-            (function() {
-                const intro = document.querySelector('[data-testid="animated-intro"]');
-                if (!intro) return false;
-                const btn = intro.querySelector('button');
-                if (btn) { btn.click(); return true; }
-                intro.click();
-                return true;
-            })();
-            """)
-            try await Task.sleep(nanoseconds: 1_500_000_000)
-        }
+        try await waitForNavigation(in: webView)
+        try await clickSelector(introStart, in: webView)
 
         // 1. Ana menü
         try await waitForSelector("[data-testid='lobby-screen']", in: webView, timeout: 20)
-        try await Task.sleep(nanoseconds: 1_000_000_000)
+        try await waitForSelector("[data-testid='mode-bot-btn']", in: webView, timeout: 10)
+        try await prepareCapture(in: webView)
         try captureWindow(window, to: "\(outDir)/01-ana-menu.png")
 
         // 2. İki Kulüp modu
-        try await startBotMatch(minigameTestId: "bot-minigame-two_clubs", in: webView)
+        try await startBotMatch(minigameTestId: "two_clubs", in: webView)
+        try await prepareCapture(in: webView)
         try captureWindow(window, to: "\(outDir)/02-iki-kulup.png")
         try await exitMatchToLobby(in: webView)
 
         // 3. Futbol XOX
-        try await startBotMatch(minigameTestId: "bot-minigame-xox", in: webView)
+        try await startBotMatch(minigameTestId: "xox", in: webView)
+        try await prepareCapture(in: webView)
         try captureWindow(window, to: "\(outDir)/03-futbol-xox.png")
         try await exitMatchToLobby(in: webView)
 
         // 4. Kariyer Yolu
-        try await startBotMatch(minigameTestId: "bot-minigame-career", in: webView)
+        try await startBotMatch(minigameTestId: "career", in: webView)
+        try await prepareCapture(in: webView)
         try captureWindow(window, to: "\(outDir)/04-kariyer-yolu.png")
         try await exitMatchToLobby(in: webView)
 
         // 5. Çevrimiçi 1v1
         try await clickSelector("[data-testid='mode-online-btn']", in: webView)
         try await waitForSelector("[data-testid='minigame-selector-modal']", in: webView, timeout: 10)
-        try await Task.sleep(nanoseconds: 800_000_000)
+        try await waitForSelector("[data-testid='minigame-option-xox']", in: webView, timeout: 10)
+        try await prepareCapture(in: webView)
         try captureWindow(window, to: "\(outDir)/05-cevrimici-1v1.png")
-
-        // Close modal by clicking backdrop or close button
-        _ = try? await webView.evaluateJavaScript("""
-        (function() {
-            const modal = document.querySelector('[data-testid="minigame-selector-modal"]');
-            if (!modal) return false;
-            const closeBtn = modal.querySelector('button[aria-label]') || modal.querySelector('button');
-            if (closeBtn) { closeBtn.click(); return true; }
-            return false;
-        })();
-        """)
-        try await Task.sleep(nanoseconds: 800_000_000)
+        try await clickSelector("[data-testid='minigame-selector-modal'] button[aria-label='Kapat']", in: webView)
 
         // 6. Lig ve sıralama ekranı
         try await clickSelector("[data-testid='nav-tab-league']", in: webView)
         try await waitForSelector("[data-testid='league-view']", in: webView, timeout: 10)
-        try await Task.sleep(nanoseconds: 1_200_000_000)
+        try await waitForSelector("[data-testid='league-row-1']", in: webView, timeout: 15)
+        try await prepareCapture(in: webView)
         try captureWindow(window, to: "\(outDir)/06-lig-siralama.png")
     }
 
@@ -252,14 +214,73 @@ final class AppTests: XCTestCase {
     }
 
     @MainActor
+    private func waitForNavigation(in webView: WKWebView) async throws {
+        let deadline = Date().addingTimeInterval(30)
+        try await Task.sleep(for: .milliseconds(500))
+        while webView.isLoading && Date() < deadline {
+            try await Task.sleep(for: .milliseconds(200))
+        }
+        if webView.isLoading {
+            throw NSError(domain: "AppStoreCapture", code: 5, userInfo: [
+                NSLocalizedDescriptionKey: "Capacitor navigation did not finish"
+            ])
+        }
+    }
+
+    @MainActor
+    private func prepareCapture(in webView: WKWebView) async throws {
+        _ = try await webView.evaluateJavaScript("document.activeElement?.blur(); true;")
+        webView.endEditing(true)
+        try await Task.sleep(for: .milliseconds(500))
+        let state = try await webView.evaluateJavaScript("""
+        (() => {
+            const visible = selector => [...document.querySelectorAll(selector)].some(el => {
+                const style = getComputedStyle(el);
+                return el.getClientRects().length && style.visibility !== 'hidden' &&
+                    style.display !== 'none' && Number(style.opacity) > 0.05;
+            });
+            if (document.documentElement.lang !== 'tr') return 'language';
+            if (visible('[data-keyboard-open="true"]') ||
+                (window.visualViewport && window.innerHeight - visualViewport.height > 90)) return 'keyboard';
+            if (visible('[data-testid="countdown-overlay"], [data-testid="brand-loading-fallback"], [aria-busy="true"]'))
+                return 'loading';
+            if (visible('[data-testid="offline-status-banner"], [data-testid="online-error-banner"], [data-testid="disconnect-grace-banner"]') ||
+                document.body.innerText.includes('Oyun geçici bir hatayla karşılaştı.')) return 'error';
+            return 'ready';
+        })()
+        """)
+        guard state as? String == "ready" else {
+            throw NSError(domain: "AppStoreCapture", code: 6, userInfo: [
+                NSLocalizedDescriptionKey: "Screen failed readiness check: \(state ?? "unknown")"
+            ])
+        }
+    }
+
+    @MainActor
     private func startBotMatch(minigameTestId: String, in webView: WKWebView) async throws {
         try await clickSelector("[data-testid='mode-bot-btn']", in: webView)
-        try await waitForSelector("[data-testid='\(minigameTestId)']", in: webView, timeout: 10)
-        try await clickSelector("[data-testid='\(minigameTestId)']", in: webView)
-        try await Task.sleep(nanoseconds: 300_000_000)
+        try await clickSelector("[data-testid='bot-diff-easy']", in: webView)
+        try await clickSelector("[data-testid='bot-minigame-\(minigameTestId)']", in: webView)
         try await clickSelector("[data-testid='bot-start-match-btn']", in: webView)
-        // Wait for 3-2-1 countdown to finish and live question/board to appear
-        try await Task.sleep(nanoseconds: 4_800_000_000)
+        let selectors = [
+            "two_clubs": "[data-testid='single-player-view']",
+            "xox": "[data-testid='xox-cell-0-0']",
+            "career": "[data-testid='career-vertical-timeline']"
+        ]
+        let selector = try XCTUnwrap(selectors[minigameTestId])
+        try await waitForSelector(selector, in: webView, timeout: 20)
+        let deadline = Date().addingTimeInterval(12)
+        while Date() < deadline {
+            let ready = try await webView.evaluateJavaScript("""
+            Boolean(document.querySelector(\(jsonString(selector)))) &&
+            !document.querySelector('[data-testid="countdown-overlay"]')
+            """)
+            if (ready as? Bool) == true { return }
+            try await Task.sleep(for: .milliseconds(150))
+        }
+        throw NSError(domain: "AppStoreCapture", code: 7, userInfo: [
+            NSLocalizedDescriptionKey: "Round did not become active: \(minigameTestId)"
+        ])
     }
 
     @MainActor
@@ -277,14 +298,16 @@ final class AppTests: XCTestCase {
         format.scale = window.screen.scale
         format.opaque = true
         let renderer = UIGraphicsImageRenderer(bounds: window.bounds, format: format)
+        var rendered = false
         let image = renderer.image { _ in
-            window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+            rendered = window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
         }
-        guard let pngData = image.pngData() else {
+        guard rendered, let pngData = image.pngData() else {
             XCTFail("Failed to encode PNG for \(path)")
             throw NSError(domain: "AppTests", code: 4)
         }
-        try pngData.write(to: URL(fileURLWithPath: path))
+        try pngData.write(to: URL(fileURLWithPath: path), options: .atomic)
+        print("Captured Turkish Simulator screen: \(URL(fileURLWithPath: path).lastPathComponent)")
     }
 
     private func jsonString(_ value: String) -> String {
