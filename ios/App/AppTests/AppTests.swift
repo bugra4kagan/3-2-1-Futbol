@@ -216,9 +216,9 @@ final class AppTests: XCTestCase {
     @MainActor
     private func waitForNavigation(in webView: WKWebView) async throws {
         let deadline = Date().addingTimeInterval(30)
-        try await Task.sleep(for: .milliseconds(500))
+        try await Task.sleep(nanoseconds: 500_000_000)
         while webView.isLoading && Date() < deadline {
-            try await Task.sleep(for: .milliseconds(200))
+            try await Task.sleep(nanoseconds: 200_000_000)
         }
         if webView.isLoading {
             throw NSError(domain: "AppStoreCapture", code: 5, userInfo: [
@@ -231,7 +231,7 @@ final class AppTests: XCTestCase {
     private func prepareCapture(in webView: WKWebView) async throws {
         _ = try await webView.evaluateJavaScript("document.activeElement?.blur(); true;")
         webView.endEditing(true)
-        try await Task.sleep(for: .milliseconds(500))
+        try await Task.sleep(nanoseconds: 500_000_000)
         let state = try await webView.evaluateJavaScript("""
         (() => {
             const visible = selector => [...document.querySelectorAll(selector)].some(el => {
@@ -276,7 +276,7 @@ final class AppTests: XCTestCase {
             !document.querySelector('[data-testid="countdown-overlay"]')
             """)
             if (ready as? Bool) == true { return }
-            try await Task.sleep(for: .milliseconds(150))
+            try await Task.sleep(nanoseconds: 150_000_000)
         }
         throw NSError(domain: "AppStoreCapture", code: 7, userInfo: [
             NSLocalizedDescriptionKey: "Round did not become active: \(minigameTestId)"
