@@ -99,7 +99,7 @@ jobs:
           PY
           cat /tmp/sim_select.env
           cat /tmp/sim_select.env >> "$GITHUB_OUTPUT"
-          source /tmp/sim_select.env
+          SIM_UDID=$(grep '^SIM_UDID=' /tmp/sim_select.env | cut -d= -f2)
           xcrun simctl boot "$SIM_UDID" || true
           xcrun simctl bootstatus "$SIM_UDID" -b
           xcrun simctl status_bar "$SIM_UDID" override \
