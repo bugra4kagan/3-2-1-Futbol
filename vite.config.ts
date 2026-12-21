@@ -43,7 +43,28 @@ function createStampPwaSwPlugin(swVersion: string): Plugin {
   };
 }
 
-export default defineConfig(() => {
+function iosPackage(): Plugin {
+  return {
+    name: 'ios-package',
+    generateBundle(_, bundle) {
+      for (const output of Object.values(bundle)) {
+        if (output.type !== 'chunk') continue;
+        for (const id of output.moduleIds) {
+          if (/@capacitor-community\/admob|(?:@?firebase)\/analytics|\/(?:adService|admobService|playBillingService|billingCatalog|gameAnalytics|footballPassEngine|monetizationFlags)\.ts/.test(id)) {
+            this.error('Unexpected iOS dependency: ' + id);
+          }
+        }
+      }
+    },
+    writeBundle(options) {
+      if (!options.dir) this.error('Missing iOS output directory');
+      fs.cpSync(path.resolve('ios/legal'), options.dir, { recursive: true });
+    },
+  };
+}
+
+export default defineConfig(({ mode }) => {
+  const ios = mode === 'ios';
   const buildCommit = resolveShortBuildCommit();
   const buildTime = new Date().toISOString().replace(/[:.]/g, '-');
   const swVersion = `v${APP_VERSION}-${buildCommit}-${buildTime}`;
@@ -51,17 +72,23 @@ export default defineConfig(() => {
   return {
     base: './',
     define: {
-      __APP_VERSION__: JSON.stringify(APP_VERSION),
+      'process.env.FUTBOL_IOS': JSON.stringify(ios),
+      __APP_VERSION__: JSON.stringify(ios ? '1.2.0' : APP_VERSION),
       __BUILD_COMMIT__: JSON.stringify(buildCommit),
       __BUILD_TIME__: JSON.stringify(buildTime),
     },
-    plugins: [react(), tailwindcss(), createStampPwaSwPlugin(swVersion)],
+    plugins: [react(), tailwindcss(), ios ? iosPackage() : createStampPwaSwPlugin(swVersion)],
     resolve: {
-      alias: {
-        '@': path.resolve(__dirname, '.'),
-      },
+      alias: [
+        { find: '@', replacement: path.resolve(__dirname, '.') },
+        ...(ios ? [{
+          find: /^\.\.?\/(?:services\/(?:adService|admobService|playBillingService|gameAnalytics)|game\/monetizationFlags)$/,
+          replacement: path.resolve(__dirname, 'src/ios/unavailable.ts'),
+        }] : []),
+      ],
     },
     build: {
+      outDir: ios ? 'build/ios-web' : 'dist',
       chunkSizeWarningLimit: 1200,
       rolldownOptions: {
         output: {

@@ -1,0 +1,21 @@
+// Only linked by the iOS build. No plugin, network or reward side effects.
+export const isAdsEnabled = () => false;
+export const isRealMoneyIapEnabled = () => false;
+export const isAnalyticsEnabled = () => false;
+export const isNativeCapacitorRuntime = () => true;
+export const SIMULATED_AD_DURATION_MS = 0;
+export const getAdUnitIdForPlatform = () => '';
+export const getAdMobConsentState = () => ({ privacyOptionsRequired: false });
+export const fetchGooglePlayPrices = async () => ({});
+export const initializeAdMob = () => {};
+export const setInterstitialPresenter = () => {};
+export const incrementCompletedMatchAdCount = () => 0;
+export const shouldTriggerInterstitialForMatchCount = () => false;
+export const showRewardedAd = async () => ({ completed: false });
+export const showInterstitialAd = showRewardedAd;
+export const executeGooglePlayPurchase = async () => ({ ok: false });
+export const restoreGooglePlayPurchases = executeGooglePlayPurchase;
+export const openAdPrivacyOptionsForm = executeGooglePlayPurchase;
+export const configureAnalytics = () => {};
+export const trackScreenView = () => {};
+export const trackGameEvent = () => {};

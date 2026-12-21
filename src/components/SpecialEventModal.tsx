@@ -212,7 +212,7 @@ export const SpecialEventModal: React.FC<SpecialEventModalProps> = ({
               </button>
             ) : (
               <div className="space-y-2.5">
-                {isAdsEnabled() && (
+                {!process.env.FUTBOL_IOS && isAdsEnabled() && (
                   <button
                     type="button"
                     data-testid="special-event-ad-start-btn"

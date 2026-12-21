@@ -407,6 +407,12 @@ export const TournamentModal: React.FC<TournamentModalProps> = ({
           </button>
         </div>
 
+        {process.env.FUTBOL_IOS && (
+          <p className="mt-2 rounded-lg bg-slate-800 p-2 text-xs text-slate-100">
+            Turnuva maçları simülasyondur. Arkadaşının adı görünse bile rakibi bot yönetir.
+            Canlı 1v1 için özel oda kur.
+          </p>
+        )}
         {/* Balance Strip */}
         <div className="flex items-center justify-between gap-2 py-2.5 px-3 mt-3 rounded-2xl bg-slate-950/90 border border-slate-800 shrink-0">
           <div className="flex items-center gap-1.5 text-xs font-black text-amber-400 font-mono">
@@ -492,7 +498,7 @@ export const TournamentModal: React.FC<TournamentModalProps> = ({
                 {championParticipant && (
                   <p className="text-xs text-slate-300">
                     Turnuva Şampiyonu:{' '}
-                    <strong className="text-amber-300">{championParticipant.name}</strong>
+                    <strong className="text-amber-300">{championParticipant.name}{process.env.FUTBOL_IOS && championParticipant.isBot && " · Bot"}</strong>
                   </p>
                 )}
                 <button
@@ -523,7 +529,7 @@ export const TournamentModal: React.FC<TournamentModalProps> = ({
                           name={matchInfo.opponent.name}
                           size="xs"
                         />
-                        <span className="truncate">{matchInfo.opponent.name}</span>
+                        <span className="truncate">{matchInfo.opponent.name}{process.env.FUTBOL_IOS && " · Bot"}</span>
                       </div>
                     </div>
                   </div>

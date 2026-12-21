@@ -9,7 +9,7 @@ final class AppTests: XCTestCase {
 
         XCTAssertEqual(bundle.bundleIdentifier, "com.futbol321.challenge")
         XCTAssertEqual(info["CFBundleShortVersionString"] as? String, "1.2.0")
-        XCTAssertEqual(info["CFBundleVersion"] as? String, "1")
+        XCTAssertEqual(info["CFBundleVersion"] as? String, "2")
         XCTAssertEqual(info["ITSAppUsesNonExemptEncryption"] as? Bool, false)
         XCTAssertEqual(info["UIRequiresFullScreen"] as? Bool, true)
 

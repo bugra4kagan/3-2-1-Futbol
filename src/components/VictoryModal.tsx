@@ -663,7 +663,7 @@ Ortak futbolcuları benden hızlı bulabilir misin? Meydan okuyorum! 🔥`;
               </span>
             </div>
 
-            {isAdsEnabled() &&
+            {!process.env.FUTBOL_IOS && isAdsEnabled() &&
               onRequestDoubleMatchReward &&
               !isDraw &&
               !userLost &&

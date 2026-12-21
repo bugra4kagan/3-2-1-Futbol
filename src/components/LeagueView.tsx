@@ -246,6 +246,13 @@ export const LeagueView: React.FC<LeagueViewProps> = ({
           </div>
         </div>
 
+        {process.env.FUTBOL_IOS && (
+          <p className="my-2 rounded-xl bg-slate-900 p-3 text-xs text-white">
+            Haftalık ligde boş yerleri simüle edilen rakipler (botlar) doldurur.
+            Botların puanları senin puanına göre değişir. Hafta sonu yükselme,
+            düşme ve ödül hesabında simüle edilmiş sıralama kullanılır.
+          </p>
+        )}
         {/* 5 Kademeli Lig İlerleme Çubuğu */}
         <div
           data-testid="league-tiers-ladder"
@@ -565,7 +572,7 @@ export const LeagueView: React.FC<LeagueViewProps> = ({
                       </span>
                     )}
                     <span className="font-bold text-sm sm:text-base text-white truncate">
-                      {entry.name}
+                      {entry.name}{process.env.FUTBOL_IOS && entry.isBot && " · Bot"}
                     </span>
                     {entry.equippedBadge && (
                       <span className="text-sm leading-none shrink-0">

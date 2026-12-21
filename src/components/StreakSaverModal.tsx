@@ -75,7 +75,7 @@ export const StreakSaverModal: React.FC<StreakSaverModalProps> = ({
         </p>
 
         <div className="mt-5 space-y-2.5">
-          {isAdsEnabled() && (
+          {!process.env.FUTBOL_IOS && isAdsEnabled() && (
             <button
               type="button"
               data-testid="streak-saver-ad-btn"

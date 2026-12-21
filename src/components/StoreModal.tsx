@@ -176,7 +176,7 @@ export const StoreModal: React.FC<StoreModalProps> = ({
             </div>
           </div>
 
-          {onWatchAdForCoins && (
+          {!process.env.FUTBOL_IOS && onWatchAdForCoins && (
             <button
               type="button"
               data-testid="store-watch-ad-coins-btn"

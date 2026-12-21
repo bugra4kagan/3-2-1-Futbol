@@ -1,14 +1,21 @@
 import Foundation
-import DeviceCheck
-import CryptoKit
 import Capacitor
+import DeviceCheck
+import FirebaseCore
+import FirebaseAppCheck
 
-/**
- * Native iOS Firebase App Check / Apple App Attest bridge.
- * Mirrors Android's PlayIntegrityPlugin contract so Firebase App Check remains
- * non-blocking while enforcement is disabled and ready for production App Attest
- * once Apple Developer + Firebase iOS App (`GoogleService-Info.plist`) are activated.
- */
+// Register both providers for the iOS app in Firebase. Never issue a debug
+// token or grant privileges when the device cannot attest.
+private final class GameAttestationFactory: NSObject, AppCheckProviderFactory {
+    func createProvider(with app: FirebaseApp) -> AppCheckProvider? {
+        if DCAppAttestService.shared.isSupported {
+            return AppAttestProvider(app: app)
+        }
+        guard DCDevice.current.isSupported else { return nil }
+        return DeviceCheckProvider(app: app)
+    }
+}
+
 @objc(AppCheckPlugin)
 public class AppCheckPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "AppCheckPlugin"
@@ -18,76 +25,40 @@ public class AppCheckPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "getFirebaseAppCheckToken", returnType: CAPPluginReturnPromise)
     ]
 
-    private static let keyIdDefaultsKey = "com.futbol321.challenge.appAttestKeyId"
-
-    private func hasGoogleServiceInfo() -> Bool {
-        return Bundle.main.path(forResource: "GoogleService-Info", ofType: "plist") != nil
+    static func configure() {
+        guard let path = Bundle.main.path(forResource: "GoogleService-Info", ofType: "plist"),
+              let options = FirebaseOptions(contentsOfFile: path),
+              options.bundleID == Bundle.main.bundleIdentifier,
+              FirebaseApp.app() == nil else { return }
+        AppCheck.setAppCheckProviderFactory(GameAttestationFactory())
+        FirebaseApp.configure(options: options)
     }
 
     @objc func isAvailable(_ call: CAPPluginCall) {
-        let supported = DCAppAttestService.shared.isSupported
-        call.resolve([
-            "platform": "ios",
-            "sdk": "devicecheck-app-attest",
-            "appAttestSupported": supported,
-            "hasGoogleServiceInfo": hasGoogleServiceInfo(),
-            "enforcementEnabled": false
-        ])
+        let supported = DCAppAttestService.shared.isSupported || DCDevice.current.isSupported
+        call.resolve(["available": supported && FirebaseApp.app() != nil])
     }
 
     @objc func getFirebaseAppCheckToken(_ call: CAPPluginCall) {
-        guard DCAppAttestService.shared.isSupported else {
-            call.resolve([
-                "ok": false,
-                "status": "APP_ATTEST_UNSUPPORTED",
-                "error": "Apple App Attest bu cihazda veya Simulator ortamında desteklenmiyor."
-            ])
+        guard let app = FirebaseApp.app(),
+              let project = call.getString("projectId"), project == app.options.projectID,
+              call.getString("iosAppId", app.options.googleAppID) == app.options.googleAppID else {
+            call.reject("iOS Firebase configuration mismatch", "CONFIGURATION_ERROR")
             return
         }
-
-        guard hasGoogleServiceInfo() else {
-            call.resolve([
-                "ok": false,
-                "status": "MISSING_IOS_FIREBASE_CONFIG",
-                "error": "iOS Firebase App Check için GoogleService-Info.plist ve App Attest capability gereklidir."
-            ])
+        guard DCAppAttestService.shared.isSupported || DCDevice.current.isSupported else {
+            call.reject("Device attestation unavailable", "ATTESTATION_UNAVAILABLE")
             return
         }
-
-        // Prepare hardware-backed App Attest key ID (Firebase App Check exchange activates after App Store Connect + Firebase App Check registration)
-        if let cachedKeyId = UserDefaults.standard.string(forKey: Self.keyIdDefaultsKey), !cachedKeyId.isEmpty {
-            call.resolve([
-                "ok": false,
-                "status": "APP_ATTEST_KEY_READY_AWAITING_EXCHANGE",
-                "keyId": cachedKeyId,
-                "error": "App Attest anahtarı hazır; Firebase Console iOS App Check kaydı tamamlandığında etkinleştirilir."
-            ])
-            return
-        }
-
-        DCAppAttestService.shared.generateKey { keyId, error in
-            if let error = error {
-                call.resolve([
-                    "ok": false,
-                    "status": "APP_ATTEST_KEY_ERROR",
-                    "error": error.localizedDescription
-                ])
+        AppCheck.appCheck().token(forcingRefresh: call.getBool("forceRefresh") ?? false) { token, error in
+            guard let token = token, token.expirationDate > Date() else {
+                call.reject("Firebase App Check failed", "ATTESTATION_FAILED", error)
                 return
             }
-            guard let keyId = keyId, !keyId.isEmpty else {
-                call.resolve([
-                    "ok": false,
-                    "status": "APP_ATTEST_KEY_EMPTY",
-                    "error": "App Attest anahtarı üretilemedi."
-                ])
-                return
-            }
-            UserDefaults.standard.set(keyId, forKey: Self.keyIdDefaultsKey)
             call.resolve([
-                "ok": false,
-                "status": "APP_ATTEST_KEY_READY_AWAITING_EXCHANGE",
-                "keyId": keyId,
-                "error": "App Attest anahtarı oluşturuldu; Firebase Console iOS App Check kaydı tamamlandığında etkinleştirilir."
+                "ok": true,
+                "token": token.token,
+                "expireTimeMillis": token.expirationDate.timeIntervalSince1970 * 1000
             ])
         }
     }

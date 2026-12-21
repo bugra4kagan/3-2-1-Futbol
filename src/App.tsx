@@ -197,10 +197,10 @@ const DailyChallengeModal = lazy(() =>
 const StoreModal = lazy(() =>
   import('./components/StoreModal').then((m) => ({ default: m.StoreModal }))
 );
-const RewardedAdModal = lazy(() =>
+const RewardedAdModal = process.env.FUTBOL_IOS ? () => null : lazy(() =>
   import('./components/RewardedAdModal').then((m) => ({ default: m.RewardedAdModal }))
 );
-const InterstitialAdModal = lazy(() =>
+const InterstitialAdModal = process.env.FUTBOL_IOS ? () => null : lazy(() =>
   import('./components/InterstitialAdModal').then((m) => ({ default: m.InterstitialAdModal }))
 );
 const MatchReviewModal = lazy(() =>
@@ -232,16 +232,16 @@ const FriendRequestConfirmModal = lazy(() =>
     default: m.FriendRequestConfirmModal,
   }))
 );
-const EnergyEmptyModal = lazy(() =>
+const EnergyEmptyModal = process.env.FUTBOL_IOS ? () => null : lazy(() =>
   import('./components/EnergyEmptyModal').then((m) => ({ default: m.EnergyEmptyModal }))
 );
 const DailyWheelModal = lazy(() =>
   import('./components/DailyWheelModal').then((m) => ({ default: m.DailyWheelModal }))
 );
-const FootballPassModal = lazy(() =>
+const FootballPassModal = process.env.FUTBOL_IOS ? () => null : lazy(() =>
   import('./components/FootballPassModal').then((m) => ({ default: m.FootballPassModal }))
 );
-const DailyQuestsModal = lazy(() =>
+const DailyQuestsModal = process.env.FUTBOL_IOS ? () => null : lazy(() =>
   import('./components/DailyQuestsModal').then((m) => ({ default: m.DailyQuestsModal }))
 );
 const StreakSaverModal = lazy(() =>
@@ -652,7 +652,7 @@ export default function App() {
   const [showDailyChallengeModal, setShowDailyChallengeModal] = useState<boolean>(false);
   const [showDailyWheelModal, setShowDailyWheelModal] = useState<boolean>(false);
   const [showFootballPassModal, setShowFootballPassModal] = useState<boolean>(false);
-  const [passState, setPassState] = useState<FootballPassState>(() => loadFootballPassState());
+  const [passState, setPassState] = useState<FootballPassState | null>(() => process.env.FUTBOL_IOS ? null : loadFootballPassState());
   const [showV3QuestsModal, setShowV3QuestsModal] = useState<boolean>(false);
   const [v3QuestsState, setV3QuestsState] = useState<V3DailyQuestsState>(() =>
     loadV3DailyQuestsState()
@@ -819,7 +819,6 @@ export default function App() {
   const matchInstanceIdRef = useRef<number>(1);
   const energyChargedMatchInstanceRef = useRef<number>(0);
   const recordedMatchInstanceRef = useRef<number>(0);
-  const suppressDemoAutoRecordRef = useRef<boolean>(false);
   const pendingNextRoundActionRef = useRef<boolean | null>(null);
   const isTournamentMatchRef = useRef<boolean>(false);
   const returnToTournamentAfterVictoryRef = useRef<boolean>(false);
@@ -1361,7 +1360,7 @@ export default function App() {
     roundsRef.current = rounds;
   }, [rounds]);
 
-  // Handle ?autostart=1, ?demo_victory=1, and ?room=CODE invite links
+  // Handle room, tournament and friend challenge invitations
   useEffect(() => {
     if (typeof window !== 'undefined') {
       let hasSavedProfile = false;
@@ -1415,96 +1414,6 @@ export default function App() {
         if (hasSavedProfile) {
           setScreen('lobby');
         }
-      } else if (urlParams.get('autostart') === '1') {
-        startBotMatch('medium', 'two_clubs');
-      } else if (urlParams.get('demo_victory') === '1') {
-        suppressDemoAutoRecordRef.current = true;
-        setLastMatchRewards({ earnedPoints: 100, earnedCoins: 100 });
-        setPlayer1({
-          id: sessionPlayerIdRef.current,
-          name: 'Futbol Gurmesi',
-          avatar: '⚽',
-          score: 3,
-        });
-        setPlayer2({ id: 'bot_ai', name: 'Şampiyon', avatar: '🏆', score: 1 });
-        setPlayer1Stats({
-          fastestAnswerSec: 2.1,
-          totalCorrect: 3,
-          totalWrongAttempts: 0,
-          currentStreak: 2,
-          maxStreak: 2,
-          clutchAnswers: 1,
-          trailedThenWon: true,
-        });
-        setPlayer2Stats({
-          fastestAnswerSec: 4.8,
-          totalCorrect: 1,
-          totalWrongAttempts: 2,
-          currentStreak: 0,
-          maxStreak: 1,
-          clutchAnswers: 0,
-          trailedThenWon: false,
-        });
-        const demoRounds = generateMinigameRounds('two_clubs', 4);
-        setMatchHighlights([
-          {
-            roundNumber: 1,
-            minigameType: 'two_clubs',
-            winnerPlayerId: 'bot_ai',
-            winnerName: 'Şampiyon',
-            acceptedAnswer: 'Wesley Sneijder',
-            elapsedSec: 4.8,
-            wasClutch: false,
-            reason: 'scored',
-            scoreAfter: { p1: 0, p2: 1 },
-            roundPayload: demoRounds[0],
-            userSubmittedAnswers: ['Fernando Muslera'],
-            didUserWin: false,
-          },
-          {
-            roundNumber: 2,
-            minigameType: 'two_clubs',
-            winnerPlayerId: sessionPlayerIdRef.current,
-            winnerName: 'Futbol Gurmesi',
-            acceptedAnswer: 'Didier Drogba',
-            elapsedSec: 3.4,
-            wasClutch: false,
-            reason: 'scored',
-            scoreAfter: { p1: 1, p2: 1 },
-            roundPayload: demoRounds[1],
-            userSubmittedAnswers: ['Didier Drogba'],
-            didUserWin: true,
-          },
-          {
-            roundNumber: 3,
-            minigameType: 'two_clubs',
-            winnerPlayerId: sessionPlayerIdRef.current,
-            winnerName: 'Futbol Gurmesi',
-            acceptedAnswer: 'Arda Turan',
-            elapsedSec: 2.1,
-            wasClutch: false,
-            reason: 'scored',
-            scoreAfter: { p1: 2, p2: 1 },
-            roundPayload: demoRounds[2],
-            userSubmittedAnswers: ['Arda Turan'],
-            didUserWin: true,
-          },
-          {
-            roundNumber: 4,
-            minigameType: 'two_clubs',
-            winnerPlayerId: sessionPlayerIdRef.current,
-            winnerName: 'Futbol Gurmesi',
-            acceptedAnswer: 'Lukas Podolski',
-            elapsedSec: 12.6,
-            wasClutch: true,
-            reason: 'scored',
-            scoreAfter: { p1: 3, p2: 1 },
-            roundPayload: demoRounds[3],
-            userSubmittedAnswers: ['Lukas Podolski'],
-            didUserWin: true,
-          },
-        ]);
-        setScreen('game_over');
       }
     }
   }, []);
@@ -1696,7 +1605,6 @@ export default function App() {
 
   useEffect(() => {
     if (screen !== 'lobby' || typeof window === 'undefined') return;
-    if (suppressDemoAutoRecordRef.current) return;
     if (isLegacyFlaggedUsername(player1.name)) {
       setAuthModalTab('profile');
       setShowAuthModal(true);
@@ -2233,10 +2141,6 @@ export default function App() {
   // Record match outcome & advance active tournament bracket exactly once when reaching game_over
   useEffect(() => {
     if (screen !== 'game_over') return;
-    if (suppressDemoAutoRecordRef.current) {
-      suppressDemoAutoRecordRef.current = false;
-      return;
-    }
     if (recordedMatchInstanceRef.current === matchInstanceIdRef.current) return;
     recordedMatchInstanceRef.current = matchInstanceIdRef.current;
 
@@ -2278,8 +2182,7 @@ trackGameEvent('match_complete', {
       )
     );
     if (won) {
-      const passRes = awardFootballPassXp(PASS_XP_MATCH_WIN);
-      setPassState(passRes.state);
+      if (!process.env.FUTBOL_IOS) setPassState(awardFootballPassXp(PASS_XP_MATCH_WIN).state);
       soundManager.playVictoryFanfare();
       haptics.victory();
     }
@@ -2986,7 +2889,7 @@ trackGameEvent('match_start', { mode: 'bot', minigame: selectedMinigame, difficu
 
   // Web ortamı için geçiş reklamı sunucusunu yalnızca reklamlar açıkken kaydet
   useEffect(() => {
-    if (!isAdsEnabled()) {
+    if (process.env.FUTBOL_IOS || !isAdsEnabled()) {
       setInterstitialPresenter(null);
       return;
     }
@@ -3003,7 +2906,7 @@ trackGameEvent('match_start', { mode: 'bot', minigame: selectedMinigame, difficu
     if (gameOverTransitionInFlightRef.current) return;
     gameOverTransitionInFlightRef.current = true;
     try {
-      if (isAdsEnabled()) {
+      if (!process.env.FUTBOL_IOS && isAdsEnabled()) {
         const completedCount = incrementCompletedMatchAdCount();
         const isVipAdFree = hasUnlimitedEnergy(progressionRef.current);
         if (shouldTriggerInterstitialForMatchCount(completedCount, isVipAdFree)) {
@@ -3028,7 +2931,7 @@ trackGameEvent('match_start', { mode: 'bot', minigame: selectedMinigame, difficu
 
     if (isMatchFinished || nextIndex >= Math.min(10, currentList.length)) {
       const canOfferLastChance =
-        isAdsEnabled() || hasUnlimitedEnergy(progressionRef.current);
+        (!process.env.FUTBOL_IOS && isAdsEnabled()) || hasUnlimitedEnergy(progressionRef.current);
       const wouldLoseSolo =
         canOfferLastChance &&
         !isOnlineMode &&
@@ -4627,7 +4530,9 @@ trackGameEvent('match_start', { mode: 'bot', minigame: selectedMinigame, difficu
       activeTournament.minigameType,
       {
         id: matchInfo.opponent.id,
-        name: matchInfo.opponent.name,
+        name: process.env.FUTBOL_IOS && !matchInfo.opponent.isBot
+          ? matchInfo.opponent.name + ' · Bot'
+          : matchInfo.opponent.name,
         avatar: matchInfo.opponent.avatar,
       }
     );
@@ -4637,7 +4542,7 @@ trackGameEvent('match_start', { mode: 'bot', minigame: selectedMinigame, difficu
     if (method === 'money') {
       return {
         ok: false,
-        reason: 'Gerçek para ödemeleri Google Play üzerinden asenkron doğrulanır.',
+        reason: process.env.FUTBOL_IOS ? 'Yalnızca Coin kullanılabilir.' : 'Gerçek para ödemeleri Google Play üzerinden asenkron doğrulanır.',
       };
     }
     const res = purchaseStoreItem(progression, itemId, method);
@@ -4803,8 +4708,7 @@ trackGameEvent('match_start', { mode: 'bot', minigame: selectedMinigame, difficu
       }).catch(() => {});
     }
     if (res.firstCompletionToday) {
-      const passRes = awardFootballPassXp(PASS_XP_DAILY_CHALLENGE);
-      setPassState(passRes.state);
+      if (!process.env.FUTBOL_IOS) setPassState(awardFootballPassXp(PASS_XP_DAILY_CHALLENGE).state);
     }
     return {
       firstCompletionToday: res.firstCompletionToday,
@@ -5625,6 +5529,7 @@ trackGameEvent('match_start', { mode: 'bot', minigame: selectedMinigame, difficu
 
   const handleClaimPassReward = (tier: number, track: 'free' | 'vip') => {
     const isVip = hasUnlimitedEnergy(progressionRef.current);
+    if (!passState) return;
     const res = claimFootballPassTierReward(
       tier,
       track,
@@ -5648,8 +5553,7 @@ trackGameEvent('match_start', { mode: 'bot', minigame: selectedMinigame, difficu
     setV3QuestsState(res.state);
     const updatedProg = grantExtraRewards(progressionRef.current, res.rewardCoins, 0);
     persistProgression(updatedProg);
-    const passRes = awardFootballPassXp(PASS_XP_DAILY_QUEST);
-    setPassState(passRes.state);
+    if (!process.env.FUTBOL_IOS) setPassState(awardFootballPassXp(PASS_XP_DAILY_QUEST).state);
     syncServerLeaderboard(updatedProg, player1Ref.current);
   };
 
@@ -5748,8 +5652,7 @@ trackGameEvent('match_start', { mode: 'bot', minigame: selectedMinigame, difficu
         syncServerLeaderboard(updatedProg, player1Ref.current);
       }
       if (result.wonJackpot) {
-        const passRes = awardFootballPassXp(PASS_XP_MATCH_WIN);
-        setPassState(passRes.state);
+        if (!process.env.FUTBOL_IOS) setPassState(awardFootballPassXp(PASS_XP_MATCH_WIN).state);
       }
     } else if (activeFriendChallenge) {
       const beatFriend =
@@ -6017,9 +5920,9 @@ trackGameEvent('match_start', { mode: 'bot', minigame: selectedMinigame, difficu
                           syncServerLeaderboard(progression, { ...player1, avatar: av });
                         }}
                         onOpenStore={handleOpenStore}
-                        onPurchaseStoreItem={handleProfilePurchaseStoreItem}
+                        onPurchaseStoreItem={process.env.FUTBOL_IOS ? handlePurchaseStoreItemAction : handleProfilePurchaseStoreItem}
                         onEquipItem={handleEquipStoreItemAction}
-                        onRestorePurchases={handleRestorePurchases}
+                        onRestorePurchases={process.env.FUTBOL_IOS ? undefined : handleRestorePurchases}
                         onDeleteAccount={handleDeleteAccount}
                         onExitApp={handlePromptExitApp}
                       />
@@ -6278,7 +6181,7 @@ trackGameEvent('match_start', { mode: 'bot', minigame: selectedMinigame, difficu
       )}
 
       {/* V3.0 Football Pass (15-Tier Season Track) Modal */}
-      {showFootballPassModal && (
+      {!process.env.FUTBOL_IOS && showFootballPassModal && passState && (
         <Suspense fallback={null}>
           <FootballPassModal
             isOpen={showFootballPassModal}
@@ -6295,7 +6198,7 @@ trackGameEvent('match_start', { mode: 'bot', minigame: selectedMinigame, difficu
       )}
 
       {/* V3.0 Dynamic Daily Quests & Big Chest Modal */}
-      {showV3QuestsModal && (
+      {!process.env.FUTBOL_IOS && showV3QuestsModal && (
         <Suspense fallback={null}>
           <DailyQuestsModal
             isOpen={showV3QuestsModal}
@@ -6410,7 +6313,7 @@ trackGameEvent('match_start', { mode: 'bot', minigame: selectedMinigame, difficu
       )}
 
       {/* Daily Energy Depleted / Info Modal */}
-      {showEnergyModal && (
+      {!process.env.FUTBOL_IOS && showEnergyModal && (
         <Suspense fallback={null}>
           <EnergyEmptyModal
             isOpen={showEnergyModal}
@@ -6437,8 +6340,8 @@ trackGameEvent('match_start', { mode: 'bot', minigame: selectedMinigame, difficu
             onClose={() => setShowStoreModal(false)}
             onPurchaseItem={handlePurchaseStoreItemAction}
             onEquipItem={handleEquipStoreItemAction}
-            onWatchAdForCoins={isAdsEnabled() ? handleWatchAdForStoreCoins : undefined}
-            onRestorePurchases={handleRestorePurchases}
+            onWatchAdForCoins={(!process.env.FUTBOL_IOS && isAdsEnabled()) ? handleWatchAdForStoreCoins : undefined}
+            onRestorePurchases={process.env.FUTBOL_IOS ? undefined : handleRestorePurchases}
           />
         </Suspense>
       )}
@@ -6466,7 +6369,7 @@ trackGameEvent('match_start', { mode: 'bot', minigame: selectedMinigame, difficu
       )}
 
       {/* Interstitial Ad Modal (Every 3 completed matches for non-VIP users) */}
-      {interstitialAdState && (
+      {!process.env.FUTBOL_IOS && interstitialAdState && (
         <Suspense fallback={null}>
           <InterstitialAdModal
             isOpen={Boolean(interstitialAdState)}
@@ -6481,7 +6384,7 @@ trackGameEvent('match_start', { mode: 'bot', minigame: selectedMinigame, difficu
       )}
 
       {/* Rewarded Ad Modal (Kapalı testte tamamen kapalı) */}
-      {isAdsEnabled() && pendingAdReward && (
+      {(!process.env.FUTBOL_IOS && isAdsEnabled()) && pendingAdReward && (
         <Suspense fallback={null}>
           <RewardedAdModal
             isOpen={Boolean(pendingAdReward)}
@@ -6556,7 +6459,7 @@ trackGameEvent('match_start', { mode: 'bot', minigame: selectedMinigame, difficu
             onGoogleSignOut={handleGoogleSignOut}
             onSyncCloudNow={handleSyncCloudNow}
             onSendVerificationEmail={sendVerificationEmailToCurrentUser}
-            onRestorePurchases={handleRestorePurchases}
+            onRestorePurchases={process.env.FUTBOL_IOS ? undefined : handleRestorePurchases}
             onDeleteAccount={handleDeleteAccount}
             onUnlinkSocial={handleUnlinkSocialAction}
             onOpenTutorial={() => {

@@ -72,19 +72,15 @@ jobs:
       - name: Build Clean Web Bundle (No Ads, No Analytics, No Server Bundle)
         env:
           VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL || 'https://three-2-1-futbol-1.onrender.com' }}
-          VITE_ENABLE_ADS: "false"
-          VITE_ENABLE_REAL_MONEY_IAP: "false"
-          VITE_ENABLE_ANALYTICS: "false"
           VITE_GOOGLE_IOS_CLIENT_ID: ${{ secrets.VITE_GOOGLE_IOS_CLIENT_ID }}
           VITE_FIREBASE_IOS_APP_ID: ${{ secrets.VITE_FIREBASE_IOS_APP_ID }}
         run: |
-          npm run clean
-          npm run build
-          npm run verify:bundle
+          npm run build:ios
 
       - name: Sync Capacitor iOS & Verify Zero AdMob / Tracking Bloat
         run: |
           npx cap sync ios
+          node scripts/verify-ios.mjs ios/App/App/public
           plutil -lint ios/App/App/Info.plist
           plutil -lint ios/App/App/PrivacyInfo.xcprivacy
           plutil -lint ios/App/App/App.entitlements
@@ -173,11 +169,15 @@ jobs:
         env:
           GOOGLE_SERVICE_INFO_PLIST_BASE64: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST_BASE64 }}
         run: |
+          : "${GOOGLE_SERVICE_INFO_PLIST_BASE64:?Signed builds require GoogleService-Info.plist}"
           if [ -n "$GOOGLE_SERVICE_INFO_PLIST_BASE64" ]; then
             echo "$GOOGLE_SERVICE_INFO_PLIST_BASE64" | tr -d '\n\r ' | base64 --decode > ios/App/App/GoogleService-Info.plist
             plutil -lint ios/App/App/GoogleService-Info.plist
             CLIENT_ID=$(/usr/libexec/PlistBuddy -c "Print :CLIENT_ID" ios/App/App/GoogleService-Info.plist 2>/dev/null || true)
             REVERSED_ID=$(/usr/libexec/PlistBuddy -c "Print :REVERSED_CLIENT_ID" ios/App/App/GoogleService-Info.plist 2>/dev/null || true)
+            test -n "$CLIENT_ID" && test -n "$REVERSED_ID" || exit 1
+            test "$(/usr/libexec/PlistBuddy -c 'Print :BUNDLE_ID' ios/App/App/GoogleService-Info.plist)" = com.futbol321.challenge
+            test "$(/usr/libexec/PlistBuddy -c 'Print :PROJECT_ID' ios/App/App/GoogleService-Info.plist)" = futbol-9013e
             if [ -n "$CLIENT_ID" ]; then
               /usr/libexec/PlistBuddy -c "Add :GIDClientID string $CLIENT_ID" ios/App/App/Info.plist 2>/dev/null || \
                 /usr/libexec/PlistBuddy -c "Set :GIDClientID $CLIENT_ID" ios/App/App/Info.plist
@@ -235,13 +235,12 @@ jobs:
           ent_path = "ios/App/App/App.entitlements"
           with open(ent_path, "rb") as f:
               app_ent = plistlib.load(f)
-          if "com.apple.developer.applesignin" not in prof_ent:
-              app_ent.pop("com.apple.developer.applesignin", None)
-          if "com.apple.developer.devicecheck.appattest-environment" not in prof_ent:
-              app_ent.pop("com.apple.developer.devicecheck.appattest-environment", None)
-          with open(ent_path, "wb") as f:
-              plistlib.dump(app_ent, f)
-          print("ALIGNED_ENTITLEMENT_KEYS=", sorted(app_ent.keys()))
+          for key, expected in app_ent.items():
+              granted = prof_ent.get(key)
+              if not granted or (isinstance(expected, list) and not set(expected).issubset(granted)):
+                  raise SystemExit(f"Missing required entitlement: {key}")
+              if isinstance(expected, str) and granted not in (expected, "*") and not (isinstance(granted, list) and expected in granted):
+                  raise SystemExit(f"Wrong entitlement: {key}")
           PY
           rm -f "$RUNNER_TEMP/cert.p12" "$RUNNER_TEMP/profile.mobileprovision" "$RUNNER_TEMP/profile.plist"
 
@@ -329,6 +328,12 @@ jobs:
           fi
           plutil -p "$VERIFY_DIR/Payload/App.app/Info.plist" | grep -E "CFBundleIdentifier|CFBundleShortVersionString|CFBundleVersion|ITSAppUsesNonExemptEncryption"
           codesign --verify --deep --strict "$VERIFY_DIR/Payload/App.app"
+          node scripts/verify-ios.mjs "$VERIFY_DIR/Payload/App.app/public"
+          test "$(plutil -extract CFBundleVersion raw "$VERIFY_DIR/Payload/App.app/Info.plist")" = 2
+          test "$(plutil -extract CFBundleShortVersionString raw "$VERIFY_DIR/Payload/App.app/Info.plist")" = 1.2.0
+          printf '%s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" > "$IPA_FILE.provenance"
+          shasum -a 256 "$IPA_FILE" >> "$IPA_FILE.provenance"
+          cat "$IPA_FILE.provenance"
           echo "IPA_CODESIGN_VERIFIED=true"
           rm -rf "$VERIFY_DIR" ios/App/App/GoogleService-Info.plist
 
@@ -337,7 +342,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: 3-2-1-futbol-ios-signed-ipa
-          path: ios/App/output/ipa/*.ipa
+          path: |
+            ios/App/output/ipa/*.ipa
+            ios/App/output/ipa/*.ipa.provenance
           retention-days: 30
 
       - name: Upload to TestFlight (Explicit Workflow Dispatch Opt-In Only)

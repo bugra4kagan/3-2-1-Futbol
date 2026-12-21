@@ -18,7 +18,7 @@ export function getBackendBaseUrl(): string {
   } catch {
     // Node/test ortamında import.meta.env bulunmayabilir
   }
-  return '';
+  return process.env.FUTBOL_IOS ? 'https://three-2-1-futbol-1.onrender.com' : '';
 }
 
 export function resolveBackendApiUrl(path: string, overrideBaseUrl?: string): string {

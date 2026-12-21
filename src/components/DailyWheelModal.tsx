@@ -246,7 +246,7 @@ export const DailyWheelModal: React.FC<DailyWheelModalProps> = ({
             <span>GÜNLÜK KADER ÇARKI</span>
           </h3>
           <p className="text-xs text-slate-300 mt-0.5">
-            Her gün 1 ücretsiz çevirme + reklam ile günde 3 ek hak!
+            {process.env.FUTBOL_IOS ? '24 saatte bir ücretsiz çevirme' : 'Her gün 1 ücretsiz çevirme + reklam ile günde 3 ek hak!'}
           </p>
         </div>
 
@@ -491,7 +491,7 @@ export const DailyWheelModal: React.FC<DailyWheelModalProps> = ({
         </div>
 
         {/* Inline Rewarded Ad Overlay / Progress (when watching ad for extra spin) */}
-        {phase === 'watching_ad' && (
+        {!process.env.FUTBOL_IOS && phase === 'watching_ad' && (
           <div
             data-testid="wheel-ad-watching"
             className="mb-3 p-3.5 rounded-2xl bg-slate-900/95 border border-cyan-400/50 text-left shadow-inner"
@@ -550,7 +550,7 @@ export const DailyWheelModal: React.FC<DailyWheelModalProps> = ({
               {phase === 'spinning' ? 'Çark Dönüyor...' : 'ÇEVİR (1 ÜCRETSİZ HAK)'}
             </span>
           </button>
-        ) : isAdsEnabled() && remainingAdSpins > 0 ? (
+        ) : !process.env.FUTBOL_IOS && isAdsEnabled() && remainingAdSpins > 0 ? (
           <div className="space-y-2">
             <div
               data-testid="wheel-cooldown-notice"
@@ -584,7 +584,7 @@ export const DailyWheelModal: React.FC<DailyWheelModalProps> = ({
             disabled
             className="w-full min-h-[46px] py-3 px-4 rounded-xl bg-slate-900 border border-slate-700 text-slate-300 font-black text-xs sm:text-sm cursor-not-allowed"
           >
-            Ücretsiz Hak Bekleniyor ({formatWheelCooldownBadge(getRemainingWheelCooldownMs(progression))}){isAdsEnabled() ? ' • Reklam 0/3' : ''}
+            Ücretsiz Hak Bekleniyor ({formatWheelCooldownBadge(getRemainingWheelCooldownMs(progression))}){!process.env.FUTBOL_IOS && isAdsEnabled() ? ' • Reklam 0/3' : ''}
           </button>
         )}
       </div>

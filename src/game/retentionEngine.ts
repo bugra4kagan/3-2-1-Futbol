@@ -957,6 +957,11 @@ export function equipStoreItem(
   item?: ShopGiftItem;
   progression: UserProgression;
 } {
+  // An owned legacy frame remains equippable without listing a paid SKU.
+  if (process.env.FUTBOL_IOS && itemId === 'bundle_vip_adfree_frame' &&
+      prog.unlockedGiftIds.includes(itemId)) {
+    return { ok: true, progression: { ...prog, equippedFrame: 'vip' } };
+  }
   const item = STORE_ITEMS.find((g) => g.id === itemId);
   if (!item) {
     return { ok: false, reason: 'Ürün bulunamadı.', progression: prog };
@@ -991,6 +996,7 @@ export function purchaseStoreItem(
   gift?: ShopGiftItem;
   progression: UserProgression;
 } {
+  if (process.env.FUTBOL_IOS && method !== 'coins') return { ok: false, progression: prog };
   const item = STORE_ITEMS.find((g) => g.id === itemId);
   if (!item) {
     return { ok: false, reason: 'Ürün bulunamadı.', progression: prog };
@@ -1026,7 +1032,7 @@ export function purchaseStoreItem(
     if (item.costCoins <= 0) {
       return {
         ok: false,
-        reason:
+        reason: process.env.FUTBOL_IOS ? 'Bu ürün satışta değil.' :
           item.type === 'ad_free'
             ? 'Reklam Engelleme (VIP) sadece gerçek para (₺) ile satın alınabilir.'
             : 'Bu paket sadece mağaza ödemesi (₺) ile alınabilir.',
@@ -1040,7 +1046,7 @@ export function purchaseStoreItem(
         progression: prog,
       };
     }
-  } else {
+  } else if (!process.env.FUTBOL_IOS) {
     if (!item.priceTry || item.priceTry <= 0) {
       return {
         ok: false,
@@ -1073,7 +1079,7 @@ export function purchaseStoreItem(
       ...nextProg,
       extraTimeCards: (nextProg.extraTimeCards ?? 0) + addedCards,
     };
-  } else if (item.type === 'ad_free') {
+  } else if (!process.env.FUTBOL_IOS && item.type === 'ad_free') {
     nextProg = {
       ...nextProg,
       adFree: true,
@@ -1081,7 +1087,7 @@ export function purchaseStoreItem(
         ? nextProg.unlockedGiftIds
         : [...nextProg.unlockedGiftIds, item.id],
     };
-  } else if (item.type === 'vip_bundle') {
+  } else if (!process.env.FUTBOL_IOS && item.type === 'vip_bundle') {
     const unlockedSet = new Set(nextProg.unlockedGiftIds);
     unlockedSet.add(item.id);
     unlockedSet.add('store_ad_free');

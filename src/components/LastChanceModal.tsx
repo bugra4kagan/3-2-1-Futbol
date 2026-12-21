@@ -104,7 +104,7 @@ export const LastChanceModal: React.FC<LastChanceModalProps> = ({
               <Crown className="w-4 h-4 shrink-0" />
               <span>👑 VIP Ücretsiz +15 Saniye / 1 Can ile Devam Et</span>
             </button>
-          ) : isAdsEnabled() ? (
+          ) : !process.env.FUTBOL_IOS && isAdsEnabled() ? (
             <button
               type="button"
               data-testid="last-chance-ad-revive-btn"

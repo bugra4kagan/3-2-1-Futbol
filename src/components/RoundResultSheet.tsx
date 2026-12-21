@@ -137,7 +137,7 @@ export const RoundResultSheet: React.FC<RoundResultSheetProps> = ({
                     ? ` • 🏆 +${roundDoubled ? roundReward.points * 2 : roundReward.points} Puan`
                     : ''}
                 </span>
-                {isAdsEnabled() && onRequestDoubleRound && (
+                {!process.env.FUTBOL_IOS && isAdsEnabled() && onRequestDoubleRound && (
                   <button
                     type="button"
                     data-testid="round-double-ad-btn"

@@ -295,6 +295,8 @@ export function applyWheelReward(
         grantedSummary: '',
       };
     }
+  } else if (process.env.FUTBOL_IOS) {
+    return { ok: false, reason: 'Bu hak kullanılamıyor.', progression: synced, grantedSummary: '' };
   } else {
     if (getRemainingWheelAdSpins(synced, now) <= 0) {
       return {

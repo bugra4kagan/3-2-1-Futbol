@@ -1,3 +1,5 @@
+import { configureAnalytics } from './services/gameAnalytics';
+import { isAnalyticsEnabled } from './game/monetizationFlags';
 import { initializeApp } from 'firebase/app';
 import {
   browserLocalPersistence,
@@ -37,7 +39,6 @@ import {
   updateDoc,
 } from 'firebase/firestore';
 import { getDatabase, ref as rtdbRef, remove as rtdbRemove } from 'firebase/database';
-import { getAnalytics, isSupported, logEvent, Analytics } from 'firebase/analytics';
 import {
   CustomProvider,
   getToken as getFirebaseAppCheckJwtToken,
@@ -74,7 +75,6 @@ import {
 } from './game/accountEngine';
 import { sanitizeRtdbKey } from './game/realtimeSyncHelpers';
 import { calibrateServerTimeOffset } from './game/serverTime';
-import { isAnalyticsEnabled } from './game/monetizationFlags';
 import {
   FriendActivityEvent,
   FriendEntry,
@@ -94,10 +94,12 @@ export const firebaseConfig = {
   storageBucket: 'futbol-9013e.firebasestorage.app',
   messagingSenderId: '895309340693',
   appId: '1:895309340693:web:88fd344ace312fb56f2e1c',
-  measurementId: 'G-H0C2LRZL6Q',
+  ...(process.env.FUTBOL_IOS ? {} : { measurementId: 'G-H0C2LRZL6Q' }),
 };
 
 export const app = initializeApp(firebaseConfig);
+let appCheckInstance: AppCheck | null = null;
+if (process.env.FUTBOL_IOS) initializeFirebaseAppCheck();
 export const rtdb = getDatabase(app);
 export const db = getFirestore(app);
 // On iOS WKWebView (capacitor://localhost), avoid IndexedDB persistence hang by using browserLocalPersistence
@@ -111,8 +113,6 @@ export const auth =
         }
       })()
     : getAuth(app);
-
-let appCheckInstance: AppCheck | null = null;
 
 function readEnvFlag(key: string): string | undefined {
   try {
@@ -154,49 +154,14 @@ export function initializeFirebaseAppCheck(): {
 
   try {
     if (Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'ios') {
-      const appCheckEnabled = readEnvFlag('VITE_FIREBASE_APPCHECK_ENABLED') !== 'false';
+      const appCheckEnabled = process.env.FUTBOL_IOS || readEnvFlag('VITE_FIREBASE_APPCHECK_ENABLED') !== 'false';
       const iosAppId = readEnvFlag('VITE_FIREBASE_IOS_APP_ID');
-      const win = window as unknown as {
-        Capacitor?: {
-          Plugins?: {
-            AppCheck?: {
-              getFirebaseAppCheckToken: (opts: {
-                forceRefresh?: boolean;
-                projectId: string;
-                apiKey: string;
-                iosAppId?: string;
-              }) => Promise<{
-                ok: boolean;
-                token?: string;
-                expireTimeMillis?: number;
-                status?: string;
-                error?: string;
-              }>;
-            };
-          };
-        };
-      };
-      const plugin = win.Capacitor?.Plugins?.AppCheck;
-      if (appCheckEnabled && plugin?.getFirebaseAppCheckToken) {
+      if (appCheckEnabled) {
         appCheckInstance = initializeAppCheck(app, {
           provider: new CustomProvider({
             getToken: async () => {
-              const res = await plugin.getFirebaseAppCheckToken({
-                forceRefresh: false,
-                projectId: firebaseConfig.projectId,
-                apiKey: firebaseConfig.apiKey,
-                iosAppId,
-              });
-              if (!res.ok || !res.token) {
-                throw new Error(res.error || res.status || 'iOS Firebase App Check token unavailable');
-              }
-              return {
-                token: res.token,
-                expireTimeMillis:
-                  typeof res.expireTimeMillis === 'number' && res.expireTimeMillis > Date.now()
-                    ? res.expireTimeMillis
-                    : Date.now() + 50 * 60 * 1000,
-              };
+              const { getIosAppCheckToken } = await import('./ios/appCheck');
+              return getIosAppCheckToken(firebaseConfig.projectId, iosAppId);
             },
           }),
           isTokenAutoRefreshEnabled: true,
@@ -303,41 +268,9 @@ export async function verifyAppCheckTokenGeneration(
   }
 }
 
-let analyticsInstance: Analytics | null = null;
 
-if (isAnalyticsEnabled()) {
-  void isSupported()
-    .then((supported) => {
-      if (supported && isAnalyticsEnabled()) {
-        analyticsInstance = getAnalytics(app);
-      }
-    })
-    .catch(() => {});
-}
-
-export function trackScreenView(screenName: string): void {
-  if (!isAnalyticsEnabled() || !analyticsInstance) return;
-  try {
-    logEvent(analyticsInstance, 'screen_view', {
-      firebase_screen: screenName,
-      firebase_screen_class: screenName,
-    });
-  } catch {
-    // ignore analytics errors
-  }
-}
-
-export function trackGameEvent(
-  eventName: string,
-  params?: Record<string, string | number | boolean>
-): void {
-  if (!isAnalyticsEnabled() || !analyticsInstance) return;
-  try {
-    logEvent(analyticsInstance, eventName, params);
-  } catch {
-    // ignore analytics errors
-  }
-}
+export { trackScreenView, trackGameEvent } from './services/gameAnalytics';
+if (isAnalyticsEnabled()) configureAnalytics(app);
 
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });

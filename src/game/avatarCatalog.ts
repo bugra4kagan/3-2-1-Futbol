@@ -79,7 +79,7 @@ export interface StarPpAvatarDef {
   avatarValue: string;
   name: string;
   costCoins: number;
-  priceTry: number;
+  priceTry?: number;
   description: string;
 }
 
@@ -90,7 +90,7 @@ export const STAR_PP_AVATARS: StarPpAvatarDef[] = [
     avatarValue: 'pp:arda_guler',
     name: 'Arda Güler PP',
     costCoins: 7500,
-    priceTry: 49.99,
+    ...(process.env.FUTBOL_IOS ? {} : { priceTry: 49.99 }),
     description: 'Real Madrid ve Milli Takım yıldızı Arda Güler profil fotoğrafı',
   },
   {
@@ -99,7 +99,7 @@ export const STAR_PP_AVATARS: StarPpAvatarDef[] = [
     avatarValue: 'pp:victor_osimhen',
     name: 'Victor Osimhen PP',
     costCoins: 7500,
-    priceTry: 54.99,
+    ...(process.env.FUTBOL_IOS ? {} : { priceTry: 54.99 }),
     description: 'Maskeli golcü Victor Osimhen profil fotoğrafı',
   },
   {
@@ -108,7 +108,7 @@ export const STAR_PP_AVATARS: StarPpAvatarDef[] = [
     avatarValue: 'pp:mohamed_salah',
     name: 'Mohamed Salah PP',
     costCoins: 7500,
-    priceTry: 59.99,
+    ...(process.env.FUTBOL_IOS ? {} : { priceTry: 59.99 }),
     description: 'Mısır Kralı Mohamed Salah özel profil fotoğrafı',
   },
   {
@@ -117,7 +117,7 @@ export const STAR_PP_AVATARS: StarPpAvatarDef[] = [
     avatarValue: 'pp:jude_bellingham',
     name: 'Jude Bellingham PP',
     costCoins: 8500,
-    priceTry: 79.99,
+    ...(process.env.FUTBOL_IOS ? {} : { priceTry: 79.99 }),
     description: 'Real Madrid yıldızı Jude Bellingham profil fotoğrafı',
   },
   {
@@ -126,7 +126,7 @@ export const STAR_PP_AVATARS: StarPpAvatarDef[] = [
     avatarValue: 'pp:erling_haaland',
     name: 'Erling Haaland PP',
     costCoins: 9000,
-    priceTry: 74.99,
+    ...(process.env.FUTBOL_IOS ? {} : { priceTry: 74.99 }),
     description: 'Gol makinesi Erling Haaland profil fotoğrafı',
   },
   {
@@ -135,7 +135,7 @@ export const STAR_PP_AVATARS: StarPpAvatarDef[] = [
     avatarValue: 'pp:kylian_mbappe',
     name: 'Kylian Mbappé PP',
     costCoins: 10000,
-    priceTry: 69.99,
+    ...(process.env.FUTBOL_IOS ? {} : { priceTry: 69.99 }),
     description: 'Süperstar Kylian Mbappé profil fotoğrafı',
   },
   {
@@ -144,7 +144,7 @@ export const STAR_PP_AVATARS: StarPpAvatarDef[] = [
     avatarValue: 'pp:lionel_messi',
     name: 'Lionel Messi PP',
     costCoins: 10000,
-    priceTry: 89.99,
+    ...(process.env.FUTBOL_IOS ? {} : { priceTry: 89.99 }),
     description: 'Efsane 10 numara Lionel Messi profil fotoğrafı',
   },
   {
@@ -153,7 +153,7 @@ export const STAR_PP_AVATARS: StarPpAvatarDef[] = [
     avatarValue: 'pp:cristiano_ronaldo',
     name: 'Cristiano Ronaldo PP',
     costCoins: 10000,
-    priceTry: 94.99,
+    ...(process.env.FUTBOL_IOS ? {} : { priceTry: 94.99 }),
     description: 'CR7 efsanesi Cristiano Ronaldo profil fotoğrafı',
   },
 ];

@@ -116,6 +116,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
   useEffect(() => {
     let active = true;
+    if (process.env.FUTBOL_IOS) return;
     void fetchGooglePlayPrices().then((prices) => {
       if (active && prices && Object.keys(prices).length > 0) {
         setPlayPrices(prices);
@@ -155,8 +156,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
   const profileFrames = getProfileStoreFrames();
   const profileTitles = getProfileStoreTitles();
-  const adFreeItem = STORE_ITEMS.find((i) => i.id === 'store_ad_free');
-  const isAdFreeOwned = Boolean(
+  const adFreeItem = !process.env.FUTBOL_IOS && STORE_ITEMS.find((i) => i.id === 'store_ad_free');
+  const isAdFreeOwned = !process.env.FUTBOL_IOS && Boolean(
     progression.adFree || progression.unlockedGiftIds.includes('store_ad_free')
   );
 
@@ -662,7 +663,20 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
       </section>
 
       {/* 7. Reklamları Kaldır (Kapalı testte gerçek para satışı gizli; mevcut doğrulanmış VIP hakkı korunur) */}
-      {adFreeItem && (isAdFreeOwned || isRealMoneyIapEnabled()) && (
+      {process.env.FUTBOL_IOS && (
+        <p className="rounded-xl bg-slate-900 p-3 text-sm text-white">
+          Önceden kazanılmış sınırsız enerji hakkı, tek oyunculu maçlarda bir kez
+          ek can ve 15 saniye sağlar. Bu hak iOS’ta satışa sunulmaz.
+        </p>
+      )}
+      {process.env.FUTBOL_IOS && progression.unlockedGiftIds.includes('bundle_vip_adfree_frame') && onEquipItem && (
+        <button type="button" className="rounded-xl p-3 bg-slate-800 text-amber-300"
+          disabled={progression.equippedFrame === 'vip'}
+          onClick={() => onEquipItem('bundle_vip_adfree_frame')}>
+          {progression.equippedFrame === 'vip' ? 'Altın-mor çerçeven etkin' : 'Kazanılmış altın-mor çerçeveyi kullan'}
+        </button>
+      )}
+      {!process.env.FUTBOL_IOS && adFreeItem && (isAdFreeOwned || isRealMoneyIapEnabled()) && (
         <section
           data-testid="profile-remove-ads-section"
           className="p-4 rounded-3xl bg-[#0F273E] border-2 border-[#E5B94F]/60 space-y-3 shadow-lg"
@@ -841,7 +855,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
       )}
 
       {/* Confirmation Popup for Store Purchases in Profile */}
-      {pendingConfirmItem && (
+      {pendingConfirmItem && (!process.env.FUTBOL_IOS || pendingConfirmItem.method === 'coins') && (
         <div
           data-testid="profile-purchase-confirm-modal"
           className="fixed inset-0 z-[70] bg-[#0B1220]/90 flex items-center justify-center p-4 animate-screen-fade"
@@ -854,7 +868,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               {pendingConfirmItem.item.title}
             </h4>
             <p className="text-xs sm:text-sm text-[#A8B3C2] mt-2 leading-relaxed">
-              {pendingConfirmItem.method === 'coins' ? (
+              {process.env.FUTBOL_IOS || pendingConfirmItem.method === 'coins' ? (
                 <>
                   <strong className="text-[#FFFFFF]">{pendingConfirmItem.item.title}</strong>{' '}
                   ürününü{' '}

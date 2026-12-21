@@ -1,3 +1,4 @@
+import { openLegalDocument } from '../ios/legal';
 import React, { useState } from 'react';
 import {
   BookOpen,
@@ -349,7 +350,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     {storePub.isLive
                       ? `${storePub.storeName} üzerinden görüşünü paylaş.`
                       : storePub.platform === 'ios'
-                      ? 'App Store genel yayını açıldığında değerlendirme aktif olacak.'
+                      ? 'Bu sürümde App Store değerlendirme bağlantısı bulunmuyor.'
                       : storePub.platform === 'android'
                       ? 'Google Play genel yayını açıldığında değerlendirme aktif olacak.'
                       : 'Mağaza genel yayını açıldığında doğrudan puanlayabilirsin.'}
@@ -360,7 +361,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <button
                 type="button"
                 data-testid="settings-rate-app-btn"
-                disabled={isRatingBusy}
+                disabled={isRatingBusy || (Boolean(process.env.FUTBOL_IOS) && !storePub.isLive)}
                 onClick={async () => {
                   setIsRatingBusy(true);
                   setRateFeedback(null);
@@ -590,7 +591,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
           {/* 5. Restore Purchases & Privacy Links */}
           <section className="p-3.5 rounded-2xl bg-slate-950/85 border border-slate-800 space-y-2.5">
-            {isRealMoneyIapEnabled() && onRestorePurchases && (
+            {!process.env.FUTBOL_IOS && isRealMoneyIapEnabled() && onRestorePurchases && (
               <button
                 type="button"
                 data-testid="settings-restore-purchases-btn"
@@ -631,7 +632,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </p>
             )}
 
-            {isAdsEnabled() &&
+            {!process.env.FUTBOL_IOS && isAdsEnabled() &&
               isNativeCapacitorRuntime() &&
               getAdMobConsentState().privacyOptionsRequired && (
               <button
@@ -653,8 +654,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-0.5">
               <a
+                onClick={process.env.FUTBOL_IOS ? openLegalDocument : undefined}
                 href={
-                  isNativeCapacitorRuntime()
+                  !process.env.FUTBOL_IOS && isNativeCapacitorRuntime()
                     ? 'https://bugra4kagan.github.io/3-2-1-Futbol/gizlilik.html'
                     : './gizlilik.html'
                 }
@@ -668,8 +670,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <ExternalLink className="w-3 h-3 opacity-60 shrink-0" />
               </a>
               <a
+                onClick={process.env.FUTBOL_IOS ? openLegalDocument : undefined}
                 href={
-                  isNativeCapacitorRuntime()
+                  !process.env.FUTBOL_IOS && isNativeCapacitorRuntime()
                     ? 'https://bugra4kagan.github.io/3-2-1-Futbol/kullanim-kosullari.html'
                     : './kullanim-kosullari.html'
                 }
@@ -683,8 +686,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <ExternalLink className="w-3 h-3 opacity-60 shrink-0" />
               </a>
               <a
+                onClick={process.env.FUTBOL_IOS ? openLegalDocument : undefined}
                 href={
-                  isNativeCapacitorRuntime()
+                  !process.env.FUTBOL_IOS && isNativeCapacitorRuntime()
                     ? 'https://bugra4kagan.github.io/3-2-1-Futbol/hesap-sil.html'
                     : './hesap-sil.html'
                 }

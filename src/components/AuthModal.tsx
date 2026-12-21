@@ -1,3 +1,4 @@
+import { openLegalDocument } from '../ios/legal';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   UserCheck,
@@ -1251,7 +1252,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 <span>
                   13 yaşından büyük olduğumu,{' '}
                   <a
-                    href="https://bugra4kagan.github.io/3-2-1-Futbol/kullanim-kosullari.html"
+                    onClick={process.env.FUTBOL_IOS ? openLegalDocument : undefined}
+                    href={process.env.FUTBOL_IOS ? './kullanim-kosullari.html' : 'https://bugra4kagan.github.io/3-2-1-Futbol/kullanim-kosullari.html'}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="text-amber-300 hover:underline font-bold"
@@ -1260,7 +1262,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   </a>{' '}
                   ve{' '}
                   <a
-                    href="https://bugra4kagan.github.io/3-2-1-Futbol/gizlilik.html"
+                    onClick={process.env.FUTBOL_IOS ? openLegalDocument : undefined}
+                    href={process.env.FUTBOL_IOS ? './gizlilik.html' : 'https://bugra4kagan.github.io/3-2-1-Futbol/gizlilik.html'}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="text-emerald-300 hover:underline font-bold"
